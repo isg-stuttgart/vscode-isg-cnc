@@ -4,16 +4,38 @@ updates:
     directory: "/"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     open-pull-requests-limit: 10
+    groups:
+      # Bundle all minor/patch updates into a single PR; majors stay separate.
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Must only be bumped deliberately together with engines.vscode,
+      # as it raises the minimum supported VS Code version.
+      - dependency-name: "@types/vscode"
   - package-ecosystem: "npm"
     directory: "/server"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      # Action bumps are low-risk; bundle them all into one PR.
+      github-actions:
+        patterns:
+          - "*"
