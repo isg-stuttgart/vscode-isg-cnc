@@ -24,17 +24,6 @@ jobs:
         with:
           pat: ${{ secrets.VS_MARKETPLACE_TOKEN }}
           registryUrl: https://marketplace.visualstudio.com
-      # Let monaco-isg-cnc rebuild its bundled VSIX and language-server tarball
-      # from this release. Requires a fine-grained PAT with "Actions: write" on
-      # monaco-isg-cnc stored as the MONACO_DISPATCH_TOKEN secret.
-      - name: Trigger Monaco artifact update
-        env:
-          GH_TOKEN: ${{ secrets.MONACO_DISPATCH_TOKEN }}
-        run: >
-          gh workflow run update-cnc-artifacts.yml
-          --repo isg-stuttgart/monaco-isg-cnc
-          --ref main
-          -f vscode_ref=${{ github.ref_name }}
 #      - name: Publish to Open VSX Registry
 #        uses: HaaLeo/publish-vscode-extension@v1
 #        with:
