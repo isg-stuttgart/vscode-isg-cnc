@@ -117,6 +117,26 @@ suite('LS Doc Comment Hover Content', () => {
         }
     });
 
+    test("Variable hover includes tracked sequential value", () => {
+        const text = [
+            "#VAR",
+            "V.L.TRACKED = 5",
+            "#ENDVAR",
+            "V.L.TRACKED = 8",
+            "XV.L.TRACKED"
+        ].join("\n");
+        const document = TextDocument.create("file:///tracked.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 4, character: 4 },
+            document,
+            null,
+            new Map([["file:///tracked.nc", document]])
+        );
+
+        assert.ok(JSON.stringify(hover?.contents).includes("Current value"));
+        assert.ok(JSON.stringify(hover?.contents).includes("8"));
+    });
+
     test("Hover Content for Variable", async () => {
         await vscode.workspace.openTextDocument(docHover1Uri);
 

@@ -39,6 +39,9 @@
       blockNumberLabel: "blockNumberLabel",
       varDeclaration: "varDeclaration",
       variable:"variable",
+      variableAssignment: "variableAssignment",
+      variableAssignmentValue: "variableAssignmentValue",
+      variableType: "variableType",
       lineComment : "lineComment",
       blockComment: "blockComment",
       
@@ -257,18 +260,22 @@ var_block "var_block"                                       // a block of variab
 }
 
 var_dec                                                     // var declaration
-= id:var_dec_name $(var_index?) $(grayspaces ":" grayspaces data_type grayspaces)? $initialization?{
+= content:(id:var_name $(var_index?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
   numberableLinesUnsorted.add(location().start.line);
-  return new Match(types.varDeclaration, null, location(), text(), id)
+  return new Match(types.varDeclaration, content, location(), text(), content[0].name)
 }
 
 
 var_index
 = ("." name)/(("[" integer "]")*)
 
-initialization
-= grayspaces "=" grayspaces
-  (("["[^\]]* "]")/number/string)
+variable_type
+= type:data_type {
+  return new Match(types.variableType, null, location(), text(), text());
+}
+
+variable_initialization
+= grayspaces "=" grayspaces variable_assignment_value
 
 endvar_line
 = (!"#ENDVAR" non_linebreak)* "#ENDVAR"
@@ -288,12 +295,26 @@ default_block                                                // line with any wh
 = (whitespace+
 / comment                                             
 / prg_call
+/ variable_assignment
 / var
 / command
 / parameter
 / label
 / trash)+
 linebreak?
+
+variable_assignment
+= content:(var grayspaces "=" grayspaces variable_assignment_value) {
+  return new Match(types.variableAssignment, content, location(), text(), content[0].name);
+}
+
+variable_assignment_value
+= value:$(!line_comment !linebreak !"\\" .)+ {
+  return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
+}
+/ value:$("") {
+  return new Match(types.variableAssignmentValue, value, location(), value, "");
+}
 
 
 trash                                                       // tokens which cannot be matched by other rules at the moment

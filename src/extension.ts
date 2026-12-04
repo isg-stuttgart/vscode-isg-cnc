@@ -20,7 +20,7 @@ import { changeLanguageMode } from "./util/config/configNode";
 import { alignComments, alignEqualSigns } from "./util/aligning";
 import { highlightNonAsciiChars } from "./util/fileNavigation/nonAsciiWithOutputChannel";
 import { jumpIntoFileAtOffset } from "./util/fileNavigation/fileoffset";
-import { linkCycleDiagnosticsFile } from "./util/config/config";
+import { linkCycleDiagnosticsFile } from "./util/config/configNode";
 //NC-file sidebar tree provider
 export let fileContentProvider: fileContentTree.FileContentProvider;
 // package.json information

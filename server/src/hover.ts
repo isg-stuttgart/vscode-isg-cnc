@@ -14,6 +14,7 @@ import rawJsonData from '../extension-resources-output/output_generated/genericM
 import rawCycleData from '../extension-resources-output/output_generated/genericCycles.json';
 import { JsonEntry } from "../extension-resources-output/src/JsonEntry";
 import { getCommandUriToOpenDocu } from "./helper";
+import { getVariableStateAt } from "./variableTracking";
 const jsonEntries: JsonEntry[] = JsonEntry.parseJsonList([...rawJsonData, ...rawCycleData] as any[]);
 /**
  * Returns the hover information for the given position in the document.
@@ -62,6 +63,21 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     // if it is a variable, show the variable declaration plus the variable documentation
     const surroundingVar = getSurroundingVar(textDocument.getText(), position);
     if (surroundingVar) {
+        const variableState = getVariableStateAt(parseResults, surroundingVar, position);
+        if (variableState.certainty === "certain" && variableState.values[0]) {
+            hoverContent += getLocale() === Locale.de
+                ? `**Aktueller Wert:** \`${variableState.values[0].text}\`\n\n`
+                : `**Current value:** \`${variableState.values[0].text}\`\n\n`;
+        } else if (variableState.certainty === "possible" && variableState.values.length > 0) {
+            const values = variableState.values.map(value => `\`${value.text}\``).join(", ");
+            hoverContent += getLocale() === Locale.de
+                ? `**Mögliche Werte:** ${values}${variableState.hasUnknownPath ? " oder Laufzeitwert" : ""}\n\n`
+                : `**Possible values:** ${values}${variableState.hasUnknownPath ? " or runtime value" : ""}\n\n`;
+        } else {
+            hoverContent += getLocale() === Locale.de
+                ? "**Wert:** zur Laufzeit bestimmt\n\n"
+                : "**Value:** determined at runtime\n\n";
+        }
         const varDefResults = getDefinitionResultsForHover(position, textDocument, rootPaths, openDocs, parseResults);
         if (!varDefResults) { return null; }
         // look 1. for a docComment before the variable declaration

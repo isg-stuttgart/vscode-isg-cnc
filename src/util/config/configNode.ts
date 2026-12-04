@@ -3,6 +3,44 @@ import * as fs from "fs";
 import * as path from "path";
 
 /**
+ * Lets the user link a cycles.json file permanently to workspace cycle diagnostics.
+ */
+export async function linkCycleDiagnosticsFile(): Promise<void> {
+    const selectedFiles = await vscode.window.showOpenDialog({
+        canSelectFiles: true,
+        canSelectFolders: false,
+        canSelectMany: false,
+        filters: { "Cycle metadata": ["json"] },
+        openLabel: "Link for diagnostics",
+        title: "Link cycles.json for diagnostics"
+    });
+    if (!selectedFiles?.[0]) {
+        return;
+    }
+
+    const selectedPath = selectedFiles[0].fsPath;
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(selectedFiles[0])
+        ?? vscode.workspace.workspaceFolders?.[0];
+    let settingValue = selectedPath;
+    if (workspaceFolder) {
+        const relativePath = path.relative(workspaceFolder.uri.fsPath, selectedPath);
+        if (relativePath !== ""
+            && relativePath !== ".."
+            && !relativePath.startsWith(`..${path.sep}`)
+            && !path.isAbsolute(relativePath)) {
+            settingValue = relativePath;
+        }
+    }
+
+    await vscode.workspace
+        .getConfiguration("isg-cnc", workspaceFolder?.uri)
+        .update("cycleDiagnosticsPath", settingValue, vscode.ConfigurationTarget.Workspace);
+    await vscode.window.showInformationMessage(
+        `Cycle diagnostics are now linked to ${settingValue}.`
+    );
+}
+
+/**
  * Change the language mode of the specified file or folder.
  * If languageId is omitted, the user selects a language mode.
  * @param inputUri The file or folder to change the language mode of.

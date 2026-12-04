@@ -12,6 +12,7 @@ import { rangeOfMatch } from "./helper";
 import * as fs from "fs";
 import { fileURLToPath } from "node:url";
 import { createFileWatcher, FileWatcher } from "./fileWatcher";
+import { getVariableStateAt } from "./variableTracking";
 
 const source = "isg-cnc";
 const numericValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -188,15 +189,15 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                 continue;
             }
 
-            const valueError = validateValue(parameter, valueMatch);
-            if (valueError) {
+            const valueResult = validateValue(parameter, valueMatch, getParseResults(document.getText()));
+            if (valueResult) {
                 // The parser supplies the exact value range, including for multiline assignments.
                 diagnostics.push({
-                    severity: DiagnosticSeverity.Error,
+                    severity: valueResult.severity,
                     range: rangeOfMatch(document, valueMatch),
                     source,
                     code: "cycle-parameter-value",
-                    message: valueError
+                    message: valueResult.message
                 });
             }
         }
@@ -215,30 +216,66 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
  * @param valueMatch The parser match representing the assigned value.
  * @returns A localized validation error, or `null` when the value is valid or cannot be evaluated statically.
  */
-function validateValue(parameter: Parameter, valueMatch: Match): string | null {
-    // Variables and other parser matches cannot be checked without runtime evaluation.
-    if (findMatchesWithinPrgTree(valueMatch.content, [MatchType.variable]).length > 0) {
+interface ParameterValueDiagnostic {
+    severity: DiagnosticSeverity;
+    message: string;
+}
+
+function validateValue(
+    parameter: Parameter,
+    valueMatch: Match,
+    parseResults: ReturnType<typeof getParseResults>
+): ParameterValueDiagnostic | null {
+    const variableMatches = findMatchesWithinPrgTree(valueMatch.content, [MatchType.variable]);
+    if (variableMatches.length > 0) {
+        const variable = variableMatches[0];
+        const state = getVariableStateAt(
+            parseResults,
+            variable.name ?? variable.text,
+            { line: variable.location.start.line - 1, character: variable.location.start.column - 1 }
+        );
+        const errors = state.values
+            .map(value => validateLiteralValue(parameter, value.text))
+            .filter((message): message is string => message !== null);
+        if (state.certainty === "certain" && !state.hasUnknownPath && errors.length === 0) {
+            return null;
+        }
+        if (state.certainty === "certain" && errors[0]) {
+            return { severity: DiagnosticSeverity.Error, message: errors[0] };
+        }
+        if (errors.length > 0) {
+            return {
+                severity: DiagnosticSeverity.Warning,
+                message: uncertainValueMessage(parameter.name, errors)
+            };
+        }
         return null;
     }
 
-    const isNumeric = numericValuePattern.test(valueMatch.text);
+    const error = validateLiteralValue(parameter, valueMatch.text);
+    return error ? { severity: DiagnosticSeverity.Error, message: error } : null;
+}
+
+/** Validates one literal value without considering control flow. */
+function validateLiteralValue(parameter: Parameter, text: string): string | null {
+    const isNumeric = numericValuePattern.test(text);
     const type = parameter.requirementDictionary.type.toLowerCase();
 
     // String parameters accept quoted strings and non-numeric expression text, but not numeric literals.
     if (type === "string") {
-        return quotedStringPattern(valueMatch.text) || !isNumeric
+        return quotedStringPattern(text) || !isNumeric
             ? null
             : invalidTypeMessage(parameter.name, type);
     }
 
     // Unrecognized expression text is dynamic and therefore intentionally not diagnosed.
     if (!isNumeric) {
-        return quotedStringPattern(valueMatch.text)
+        return quotedStringPattern(text)
             ? invalidTypeMessage(parameter.name, type)
             : null;
     }
 
-    const value = Number(valueMatch.text);
+    const value = Number(text);
     const requirements = parameter.requirementDictionary;
     if ((type === "integer" || type === "int") && !Number.isInteger(value)) {
         return invalidTypeMessage(parameter.name, type);
@@ -272,6 +309,13 @@ function validateValue(parameter: Parameter, valueMatch: Match): string | null {
  */
 function indexCycles(cycles: Cycle[]): Map<string, Cycle> {
     return new Map(cycles.map(cycle => [cycle.name, cycle]));
+}
+
+function uncertainValueMessage(parameterName: string, errors: string[]): string {
+    const details = errors[0];
+    return getLocale() === Locale.de
+        ? `Der Wert für @${parameterName} könnte ungültig sein, abhängig vom Kontrollfluss. ${details}`
+        : `The value for @${parameterName} may be invalid depending on control flow. ${details}`;
 }
 
 /**

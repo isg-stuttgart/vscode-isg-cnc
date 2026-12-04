@@ -9,6 +9,7 @@ import {
     getCycleDiagnostics,
     getWatchedCycleDiagnosticsPath
 } from "../../../../server/src/diagnostics";
+import { getVariableStateAt, VariableDataType } from "../../../../server/src/variableTracking";
 import { getParseResults } from "../../../../server/src/parsingResults";
 import { findMatchesWithinPrgTree } from "../../../../server/src/parserSearching";
 import { MatchType } from "../../../../server/src/matchTypes";
@@ -31,6 +32,33 @@ suite("Cycle parameter diagnostics", () => {
             })),
             [{ start: 36, end: 38 }, { start: 44, end: 52 }]
         );
+    });
+
+    test("parser exposes variable assignments and declaration values as matches", () => {
+        const parseResults = getParseResults(
+            "#VAR\nV.L.X : REAL = 5\n#ENDVAR\nV.L.X = 0"
+        );
+        const declarations = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.varDeclaration]
+        );
+        const assignments = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableAssignment]
+        );
+        const values = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableAssignmentValue]
+        );
+        const types = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableType]
+        );
+
+        assert.strictEqual(declarations[0].name, "V.L.X");
+        assert.strictEqual(assignments[0].name, "V.L.X");
+        assert.deepStrictEqual(values.map(value => value.text.trim()), ["5", "0"]);
+        assert.deepStrictEqual(types.map(type => type.text), ["REAL"]);
     });
 
     test("accepts valid literal and variable values", () => {
@@ -79,6 +107,18 @@ suite("Cycle parameter diagnostics", () => {
             configureCycleDiagnostics("", null);
             fs.rmSync(metadataPath, { force: true });
         }
+    });
+
+    test("tracks declared variable data type as enum", () => {
+        const text = "#VAR\nV.L.NAME : STRING[20] = \"value\"\n#ENDVAR\nXV.L.NAME";
+        const state = getVariableStateAt(
+            getParseResults(text),
+            "V.L.NAME",
+            { line: 3, character: 2 }
+        );
+
+        assert.strictEqual(state.values[0].declaredType, VariableDataType.string);
+        assert.strictEqual(state.values[0].declaredStringLength, 20);
     });
 
     test("rejects invalid custom cycle metadata without replacing active metadata", () => {
@@ -179,6 +219,38 @@ suite("Cycle parameter diagnostics", () => {
             assert.strictEqual(diagnostic.range.start.character, text.indexOf(invalid.value));
             assert.strictEqual(diagnostic.range.end.character, text.indexOf(invalid.value) + invalid.value.length);
         }
+    });
+
+    test("uses declarations and sequential assignments as cycle parameter values", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter = 5",
+            "#ENDVAR",
+            "V.L.Diameter = 0",
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"
+        ].join("\n");
+        const diagnostic = getDiagnostics(text).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(diagnostic);
+        assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Error);
+        assert.strictEqual(diagnostic.message, "The value 0 is not allowed for @P2.");
+    });
+
+    test("uses warnings when control flow makes a variable value uncertain", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter = 5",
+            "#ENDVAR",
+            "$IF TRUE",
+            "V.L.Diameter = 0",
+            "$ENDIF",
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"
+        ].join("\n");
+        const diagnostic = getDiagnostics(text).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(diagnostic);
+        assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Warning);
+        assert.ok((diagnostic.message as string).includes("control flow"));
     });
 
     test("uses discrete restrictions and secondary ranges", () => {

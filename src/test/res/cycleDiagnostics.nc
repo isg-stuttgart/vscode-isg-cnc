@@ -1,11 +1,34 @@
 ; Cycle diagnostics showcase
 ; Open this file in the extension host to inspect the displayed underlines.
 
+; Tracked variable declarations: hover V.L.Diameter to see its current value
+#VAR
+V.L.Diameter = 25
+V.L.UncertainDiameter = 25
+#ENDVAR
+
+; Valid tracked initial value: no diagnostic
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter @P64=1]
+
+; Sequential assignment is tracked: the last certain value 0 produces an error
+V.L.Diameter = 0
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter]
+
+; A later sequential assignment replaces the old value again: no diagnostic
+V.L.Diameter = 30
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter]
+
+; Conditional assignment is ambiguous: 0 is marked as a possible-value warning
+$IF V.L.Diameter > 20
+V.L.UncertainDiameter = 0
+$ENDIF
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.UncertainDiameter]
+
 ; Valid cycle call: no diagnostic
 L CYCLE [NAME=SysCalibBacklash1.ecy @P2=25.5 @P33=4 @P64=1]
 
-; Dynamic variable value: not validated because its runtime value is unknown
-L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter @P64=0]
+; Dynamic variable value: not validated because its runtime value is completely unknown
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.UnknownDiameter @P64=0]
 
 ; Missing required parameter @P2: the complete cycle call is underlined
 L CYCLE [NAME=SysCalibBacklash1.ecy @P33=4]
