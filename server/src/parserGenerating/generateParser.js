@@ -1,6 +1,6 @@
 const fs = require('fs');
 // generate a parser from the grammar and write it into a file
-var peggy = require('peggy');
+var peggy = require('peggy-next');
 const tsPegjs = require('ts-pegjs');
 
 try {
