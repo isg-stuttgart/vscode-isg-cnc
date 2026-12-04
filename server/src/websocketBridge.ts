@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import * as path from 'node:path';
 import { createConnection, createStreamConnection } from 'vscode-ws-jsonrpc/server';
-import { WebSocketMessageReader, WebSocketMessageWriter } from 'vscode-ws-jsonrpc/socket';
+import { WebSocketMessageReader, WebSocketMessageWriter } from 'vscode-ws-jsonrpc';
 import { WebSocketServer } from 'ws';
 
 // Use a custom server path when the language server is installed outside this package.
@@ -18,6 +18,7 @@ const webSocketServer = new WebSocketServer({ host, port, path: '/isg-cnc' });
 webSocketServer.on('connection', (socket) => {
   // Adapt the WebSocket library to the reader/writer interface used by JSON-RPC.
   const adapter = {
+    $type: 'IWebSocket' as const,
     send(content: string) {
       socket.send(content);
     },
