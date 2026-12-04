@@ -29,7 +29,7 @@ export async function run(): Promise<void> {
 
     return new Promise((c, e) => {
 
-        const testFiles = globSync('**/**.test.js', { cwd: testsRoot });
+        const testFiles = globSync('**/**.test.js', { cwd: testsRoot }).sort().reverse();
 
         // Add files to the test suite
         testFiles.forEach(f => mocha.addFile(path.resolve(testsRoot, f)));
