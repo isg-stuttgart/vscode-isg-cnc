@@ -20,6 +20,8 @@ export enum MatchType {
     globalCycleCallName = "globalCycleCallName",
     cycleParameter = "cycleParameter",
     cycleParameterAssignment = "cycleParameterAssignment",
+    cycleParameterValue = "cycleParameterValue",
+    cycleCallIncomplete = "cycleCallIncomplete",
     cycleParamList = "cycleParamList",
 
     // other

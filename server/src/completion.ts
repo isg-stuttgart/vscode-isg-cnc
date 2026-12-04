@@ -72,7 +72,15 @@ export function getCycleCompletions(pos: Position, doc: TextDocument): Completio
     const cycle = findPreciseMatchOfTypes(parseResults.results.fileTree, pos, [MatchType.globalCycleCall]);
     const cycleCompletions = [];
     if (cycle) {
-        cycleCompletions.push(...getCompletionsWithinCycle(pos, doc, cycle));
+        const isIncompleteName = cycle.name
+            && findMatchesWithinPrgTree(cycle.content, [MatchType.cycleCallIncomplete]).length > 0
+            && !getCycles().some(knownCycle => knownCycle.name === path.parse(cycle.name!).name);
+        // An incomplete call can contain a cycle name that the user is still typing.
+        if (isIncompleteName) {
+            cycleCompletions.push(...getReplaceCompletion(pos, doc, staticCycleCompletions, "L "));
+        } else {
+            cycleCompletions.push(...getCompletionsWithinCycle(pos, doc, cycle));
+        }
     } else {
         cycleCompletions.push(...getReplaceCompletion(pos, doc, staticCycleCompletions, "L "));
     }

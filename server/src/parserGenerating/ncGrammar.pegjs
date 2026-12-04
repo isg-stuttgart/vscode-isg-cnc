@@ -22,6 +22,8 @@
       globalCycleCallName: "globalCycleCallName",
       cycleParameter: "cycleParameter",
       cycleParameterAssignment: "cycleParameterAssignment",
+      cycleParameterValue: "cycleParameterValue",
+      cycleCallIncomplete: "cycleCallIncomplete",
       cycleParamList: "cycleParamList",
       
       // other
@@ -355,13 +357,23 @@ prg_name_string
 cycle_call "cycle_call"
 = content:(("LL"/"L") gap "CYCLE" grayspaces
   "[" grayspaces ($("NAME" grayspaces "=" grayspaces) prg_name)
-  cycle_params grayline* "]"){                              // brackets can contain a multline or a singleline
+  cycle_params cycle_call_closing){                           // brackets can contain a multline or a singleline
   const type = content[0]==="LL"?types.localCycleCall:types.globalCycleCall
   const nameType = content[0]==="LL"?types.localCycleCallName:types.globalCycleCallName
   let nameLM = content[6][1]                                // LightMatch of the cycle name
   const nameMatch = new Match(nameType, null, nameLM.location, nameLM.text, nameLM.text)
   content[6][1] = nameMatch                                 // replace nameLightMatch with nameMatch  
   return new Match(type, content, location(), text(), nameLM.text);
+}
+
+cycle_call_closing
+= "]"
+/ cycle_call_incomplete
+/ grayline+ ("]" / cycle_call_incomplete)
+
+cycle_call_incomplete
+= &("\r\n" / "\r" / "\n" / !.) {
+  return new Match(types.cycleCallIncomplete, null, location(), text(), null);
 }
 
 cycle_params = content:(cycle_call_param_multiline/cycle_call_param_line) {
@@ -385,8 +397,12 @@ param = content:("@" $("P"non_neg_integer)){                // one parameter of 
 }
 
 paramAssignement =                                          // one param assignement, meaning a param name followed by a var/string/value
-content:(param grayspaces "=" grayspaces value:(var/string/cycle_call_param_line_trash_token?)){
+content:(param grayspaces "=" grayspaces cycle_param_value){
   return new Match(types.cycleParameterAssignment, content, location(), text(), content[0].name);
+}
+
+cycle_param_value = content:(var/string/cycle_call_param_line_trash_token?) {
+  return new Match(types.cycleParameterValue, content, location(), text(), null);
 }
 
 cycle_call_param_line_trash_token                           // trashes non-relevant tokens in cycle call parameters
