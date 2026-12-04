@@ -1,3 +1,5 @@
+import * as path from "node:path";
+
 /**
  * Check the value is numeric
  * Returns true or false.
@@ -22,4 +24,15 @@ export function digitCount(nr: number): number {
         digitCount++;
     } while (nr >= 1 || nr <= -1);
     return digitCount;
+}
+/**
+ * Returns whether a file path is contained in a workspace directory.
+ */
+
+export function isPathInside(filePath: string, directoryPath: string): boolean {
+    const relativePath = path.relative(directoryPath, filePath);
+    return relativePath !== ""
+        && !relativePath.startsWith(`..${path.sep}`)
+        && relativePath !== ".."
+        && !path.isAbsolute(relativePath);
 }

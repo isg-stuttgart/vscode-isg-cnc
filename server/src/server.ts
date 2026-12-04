@@ -21,6 +21,7 @@ import { getHoverInformation } from './hover';
 import { getParseResults } from './parsingResults';
 import { provideDocumentFormattingEdits } from './formatter';
 import { getCycleDiagnostics } from './diagnostics';
+import { configureCycleDiagnostics, disposeCycleDiagnosticsWatcher } from './diagnostics';
 // Create a connection for the server.
 // If --stdio flag is passed, use stdio transport; otherwise use IPC (default).
 // This allows the server to work both as a VS Code extension and as a remote LSP server over WebSocket.
@@ -322,6 +323,10 @@ connection.onDidChangeConfiguration(async () => {
 	await updateConfig();
 });
 
+connection.onShutdown(() => {
+	disposeCycleDiagnosticsWatcher();
+});
+
 /**
  * Fetches the workspace configuration and updates the languageIDs associated with the isg-cnc language.
  */
@@ -340,6 +345,25 @@ async function updateConfig() {
 	}
 
 	config.updateSettings(workspaceConfig);
+	try {
+		configureCycleDiagnostics(
+			config.getCycleDiagnosticsPath(),
+			getRootPaths(),
+			() => {
+				connection.console.info("Reloaded custom cycle diagnostics metadata.");
+				documents.all().forEach(scheduleCycleDiagnostics);
+			},
+			error => {
+				const message = "Failed to reload custom cycle diagnostics metadata: " + getErrorMessage(error);
+				connection.console.error(message);
+				void connection.window.showErrorMessage(message);
+			}
+		);
+	} catch (error) {
+		const message = "Failed to load custom cycle diagnostics metadata: " + getErrorMessage(error);
+		connection.console.error(message);
+		void connection.window.showErrorMessage(message);
+	}
 	// Locale changes can alter diagnostic messages for every currently open document.
 	documents.all().forEach(scheduleCycleDiagnostics);
 

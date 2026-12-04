@@ -1,8 +1,14 @@
 import * as assert from "assert";
+import * as fs from "fs";
+import * as path from "path";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { DiagnosticSeverity } from "vscode-languageserver";
 import * as vscode from "vscode";
-import { getCycleDiagnostics } from "../../../../server/src/diagnostics";
+import {
+    configureCycleDiagnostics,
+    getCycleDiagnostics,
+    getWatchedCycleDiagnosticsPath
+} from "../../../../server/src/diagnostics";
 import { getParseResults } from "../../../../server/src/parsingResults";
 import { findMatchesWithinPrgTree } from "../../../../server/src/parserSearching";
 import { MatchType } from "../../../../server/src/matchTypes";
@@ -30,6 +36,95 @@ suite("Cycle parameter diagnostics", () => {
     test("accepts valid literal and variable values", () => {
         assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=1 @P64=0]"), []);
         assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"), []);
+    });
+
+    test("uses cycle metadata configured by file path", () => {
+        const customCycles = JSON.parse(`[
+            {
+                "Name": "CustomCycle",
+                "DescriptionDictionary": {
+                    "en-US": "Custom cycle",
+                    "de-DE": "Benutzerdefinierter Zyklus"
+                },
+                "License": "None",
+                "SubCycles": [],
+                "Version": "1",
+                "ParameterList": [{
+                    "Name": "P7",
+                    "DescriptionDictionary": {
+                        "en-US": "Custom parameter",
+                        "de-DE": "Benutzerdefinierter Parameter"
+                    },
+                    "DependencyList": [],
+                    "RequirementDictionary": {
+                        "Min": "2",
+                        "Max": "4",
+                        "Required": "true",
+                        "NotZero": "false",
+                        "Type": "integer",
+                        "ValueRestriction": []
+                    }
+                }]
+            }
+        ]`);
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-custom.json");
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(customCycles), "utf8");
+            configureCycleDiagnostics(metadataPath, null);
+            const valid = getDiagnostics("L CYCLE [NAME=CustomCycle @P7=3]");
+            const invalid = getDiagnostics("L CYCLE [NAME=CustomCycle @P7=5]");
+            assert.deepStrictEqual(valid, []);
+            assert.ok(invalid.some(item => item.code === "cycle-parameter-value"));
+        } finally {
+            configureCycleDiagnostics("", null);
+            fs.rmSync(metadataPath, { force: true });
+        }
+    });
+
+    test("rejects invalid custom cycle metadata without replacing active metadata", () => {
+        const bundledDiagnostic = getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=0]");
+        const invalidCycles = JSON.parse(`[
+            {
+                "Name": "BrokenCycle",
+                "ParameterList": [{
+                    "Name": "P1",
+                    "RequirementDictionary": {}
+                }]
+            }
+        ]`);
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-invalid.json");
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(invalidCycles), "utf8");
+            assert.throws(() => configureCycleDiagnostics(metadataPath, null), /Type is missing/);
+        } finally {
+            fs.rmSync(metadataPath, { force: true });
+        }
+        assert.deepStrictEqual(
+            getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=0]"),
+            bundledDiagnostic
+        );
+    });
+
+    test("reloads changed cycle metadata through its file watcher", async () => {
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-watch.json");
+        const firstMetadata = createTestCycle("WatchedCycle", 6);
+        const secondMetadata = createTestCycle("WatchedCycle", 4);
+        let reloadCount = 0;
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(firstMetadata), "utf8");
+            configureCycleDiagnostics(metadataPath, null, () => reloadCount++);
+            assert.strictEqual(getWatchedCycleDiagnosticsPath(), metadataPath);
+            assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=WatchedCycle @P7=5]"), []);
+
+            fs.writeFileSync(metadataPath, JSON.stringify(secondMetadata), "utf8");
+            await waitForCondition(() => reloadCount > 0);
+
+            assert.ok(getDiagnostics("L CYCLE [NAME=WatchedCycle @P7=5]")
+                .some(item => item.code === "cycle-parameter-value"));
+        } finally {
+            configureCycleDiagnostics("", null);
+            fs.rmSync(metadataPath, { force: true });
+        }
     });
 
     test("marks the complete call when a required parameter is missing", () => {
@@ -127,10 +222,113 @@ suite("Cycle parameter diagnostics", () => {
 
         await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     });
+
+    test("publishes diagnostics from cycles.json configured by VS Code path", async () => {
+        const customCycles = JSON.parse(`[
+            {
+                "Name": "ConfiguredCycle",
+                "DescriptionDictionary": {
+                    "en-US": "Configured cycle",
+                    "de-DE": "Konfigurierter Zyklus"
+                },
+                "License": "None",
+                "SubCycles": [],
+                "Version": "1",
+                "ParameterList": [{
+                    "Name": "P1",
+                    "DescriptionDictionary": {
+                        "en-US": "Configured parameter",
+                        "de-DE": "Konfigurierter Parameter"
+                    },
+                    "DependencyList": [],
+                    "RequirementDictionary": {
+                        "Min": "1",
+                        "Max": "2",
+                        "Required": "true",
+                        "NotZero": "false",
+                        "Type": "integer",
+                        "ValueRestriction": []
+                    }
+                }]
+            }
+        ]`);
+        const configuration = vscode.workspace.getConfiguration("isg-cnc");
+        const workspacePath = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const fileName = "cycleDiagnostics-custom.json";
+        const metadataPath = path.join(workspacePath, fileName);
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(customCycles), "utf8");
+            await configuration.update(
+                "cycleDiagnosticsPath",
+                fileName,
+                vscode.ConfigurationTarget.Workspace
+            );
+            const document = await vscode.workspace.openTextDocument({
+                language: "isg-cnc",
+                content: "L CYCLE [NAME=ConfiguredCycle.ecy @P1=3]"
+            });
+            await vscode.window.showTextDocument(document);
+
+            const diagnostics = await waitForDiagnostics(document.uri);
+            assert.ok(diagnostics.some(item =>
+                item.source === "isg-cnc"
+                && item.range.start.character === document.getText().indexOf("3")
+            ));
+        } finally {
+            await configuration.update(
+                "cycleDiagnosticsPath",
+                undefined,
+                vscode.ConfigurationTarget.Workspace
+            );
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            fs.rmSync(metadataPath, { force: true });
+        }
+    });
 });
 
 function getDiagnostics(text: string) {
     return getCycleDiagnostics(TextDocument.create("file:///test.nc", "isg-cnc", 1, text));
+}
+
+function createTestCycle(name: string, maximum: number): unknown[] {
+    return JSON.parse(`[
+        {
+            "Name": "${name}",
+            "DescriptionDictionary": {
+                "en-US": "Test cycle",
+                "de-DE": "Testzyklus"
+            },
+            "License": "None",
+            "SubCycles": [],
+            "Version": "1",
+            "ParameterList": [{
+                "Name": "P7",
+                "DescriptionDictionary": {
+                    "en-US": "Test parameter",
+                    "de-DE": "Testparameter"
+                },
+                "DependencyList": [],
+                "RequirementDictionary": {
+                    "Min": "1",
+                    "Max": "${maximum}",
+                    "Required": "true",
+                    "NotZero": "false",
+                    "Type": "integer",
+                    "ValueRestriction": []
+                }
+            }]
+        }
+    ]`);
+}
+
+async function waitForCondition(condition: () => boolean): Promise<void> {
+    const timeout = Date.now() + 3000;
+    while (!condition()) {
+        if (Date.now() > timeout) {
+            throw new Error("Timed out waiting for file watcher callback.");
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
 }
 
 async function waitForDiagnostics(uri: vscode.Uri): Promise<readonly vscode.Diagnostic[]> {

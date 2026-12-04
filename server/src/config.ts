@@ -70,6 +70,16 @@ export function getExtensionForCycles(): string {
     return extensionForCycles;
 }
 
+let cycleDiagnosticsPath = "";
+
+/**
+ * Returns the configured path to a custom cycle diagnostics metadata file.
+ * An empty string selects the metadata bundled with the language server.
+ */
+export function getCycleDiagnosticsPath(): string {
+    return cycleDiagnosticsPath;
+}
+
 export function cloneFileAssociations(): { [key: string]: string } {
     const clone: { [key: string]: string } = {};
     for (const [key, value] of Object.entries(fileAssociations)) {
@@ -125,6 +135,10 @@ export function updateSettings(workspaceConfig: any) {
     } else {
         failedSettings.push("extensionForCycles");
     }
+
+    cycleDiagnosticsPath = typeof isgCncConfig['cycleDiagnosticsPath'] === "string"
+        ? isgCncConfig['cycleDiagnosticsPath']
+        : "";
 
     // update locale
     switch (isgCncConfig['locale']) {

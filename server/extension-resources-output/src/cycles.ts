@@ -47,9 +47,22 @@ function getCycleEntry(cycle: Cycle, onlyRequired: boolean): JsonEntry {
  */
 export function getCycles(): Cycle[] {
   if (!cycles) {
-    cycles = cyclesJson.map((cycle: any) => jsonCycleToCycle(cycle));
+    cycles = parseCyclesJson(cyclesJson);
   }
   return cycles;
+}
+
+/**
+ * Converts raw cycles.json data into the shared Cycle model.
+ *
+ * @param cycleData The root JSON array from cycles.json.
+ * @returns Parsed cycle objects.
+ */
+export function parseCyclesJson(cycleData: unknown): Cycle[] {
+  if (!Array.isArray(cycleData)) {
+    throw new Error("cycles.json root must be an array");
+  }
+  return cycleData.map((cycle: unknown) => jsonCycleToCycle(cycle));
 }
 
 export function getISGCycleByName(name: string): Cycle | null {
@@ -116,7 +129,8 @@ function jsonParameterToParameter(parameter: any, documentationReference: string
       parameter.RequirementDictionary.Default,
       parameter.RequirementDictionary.NotZero,
       parameter.RequirementDictionary.Required,
-      parameter.RequirementDictionary.Type
+      parameter.RequirementDictionary.Type,
+      parameter.RequirementDictionary.ValueRestriction
     );
     const descriptionDictionary = new DescriptionDictionary(parameter.DescriptionDictionary["en-US"], parameter.DescriptionDictionary["de-DE"]);
     const enumValues: EnumValue[] | undefined = parameter.EnumValues ? parameter.EnumValues.map((enumValueJson: any) => new EnumValue(enumValueJson)) : undefined;
@@ -460,6 +474,7 @@ export class RequirementDictionary {
   default: string | undefined;
   required: boolean;
   type: string;
+  valueRestriction: number[];
   constructor(
     min: number | string | undefined,
     max: number | string | undefined,
@@ -468,21 +483,24 @@ export class RequirementDictionary {
     defaultVal: string,
     notZero: boolean | string,
     required: boolean | string | undefined,
-    type: string
+    type: string,
+    valueRestriction: number[] = []
   ) {
     this.min = parseIntOrUndefined(min);
     this.max = parseIntOrUndefined(max);
-    this.min2 = parseIntOrUndefined(min2);
-    this.max2 = parseIntOrUndefined(max2);
     this.min2 = parseIntOrUndefined(min2);
     this.max2 = parseIntOrUndefined(max2);
     this.default = defaultVal ? defaultVal : undefined;
     this.notZero = typeof notZero === "boolean" ? notZero : notZero === "true";
     this.required = typeof required === "boolean" ? required : required === "true";
     this.type = type;
+    this.valueRestriction = valueRestriction;
 
     if (this.type === undefined) {
       throw new Error("Type is missing");
+    }
+    if (!Array.isArray(this.valueRestriction) || this.valueRestriction.some(value => typeof value !== "number")) {
+      throw new Error("Value restriction is not an array of numbers");
     }
   }
 }

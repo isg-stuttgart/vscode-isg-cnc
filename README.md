@@ -30,6 +30,7 @@ Visual Studio Code V1.73.1 or higher
 ## Feature Listing
   ### Editing
   - Snippets and Hover information for ISG Cycle Calls and their parameters
+  - Diagnostics for cycle parameters, using the bundled cycle metadata by default
   - Code completion
   - Code formatting
   - Add and remove blocknumbers
@@ -59,6 +60,16 @@ Visual Studio Code V1.73.1 or higher
     > compatibility, not as a strong, general-purpose security feature.
 
 ## Feature Details
+### Custom cycle diagnostics metadata
+
+Set `isg-cnc.cycleDiagnosticsPath` to a different `cycles.json` for cycle-parameter diagnostics.
+Use this only when developing custom cycles or when the active controller uses an older cycle version.
+The file must use the same schema as the `cycles.json` from the extension-resources repository.
+Relative paths are resolved from the first workspace folder; absolute paths are also supported.
+
+This setting affects diagnostics only. Cycle completion and hover continue to use the metadata bundled
+with the extension because those features rely on the generated `genericCycles.json` format.
+
 ### Sub Program Comments
 You can define doc comments for your subprograms, cycles, Goto-Labels, Goto-Blocknumber, variables like this:
 ```nc

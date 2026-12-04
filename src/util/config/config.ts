@@ -1,4 +1,7 @@
+import * as path from "node:path";
 import * as vscode from "vscode";
+import * as vscode from "vscode";
+import { isPathInside } from "../util";
 
 export function isValidDocumentationId(id: string): boolean {
     return /^[\w.-]+$/.test(id) && !id.includes('..');
@@ -52,5 +55,36 @@ export function getEnableOutputchannel(): boolean {
     }
 
     return vscode.env.openExternal(vscode.Uri.parse(buildDocumentationUrl(documentationPath, getLocale(), id)));
+}
+/**
+ * Lets the user link a cycles.json file permanently to workspace cycle diagnostics.
+ */
+export async function linkCycleDiagnosticsFile(): Promise<void> {
+    const selectedFiles = await vscode.window.showOpenDialog({
+        canSelectFiles: true,
+        canSelectFolders: false,
+        canSelectMany: false,
+        filters: { "Cycle metadata": ["json"] },
+        openLabel: "Link for diagnostics",
+        title: "Link cycles.json for diagnostics"
+    });
+    if (!selectedFiles?.[0]) {
+        return;
+    }
+
+    const selectedPath = selectedFiles[0].fsPath;
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(selectedFiles[0])
+        ?? vscode.workspace.workspaceFolders?.[0];
+    let settingValue = selectedPath;
+    if (workspaceFolder && isPathInside(selectedPath, workspaceFolder.uri.fsPath)) {
+        settingValue = path.relative(workspaceFolder.uri.fsPath, selectedPath);
+    }
+
+    await vscode.workspace
+        .getConfiguration("isg-cnc", workspaceFolder?.uri)
+        .update("cycleDiagnosticsPath", settingValue, vscode.ConfigurationTarget.Workspace);
+    await vscode.window.showInformationMessage(
+        `Cycle diagnostics are now linked to ${settingValue}.`
+    );
 }
 

@@ -27,7 +27,9 @@ suite("LS cycles", () => {
     test("RequirementDictionary Constructor", function () {
         assert.throws(() => new RequirementDictionary(0, 5, undefined, undefined, "", false, false, <string><unknown>undefined));
         // one success case
-        new RequirementDictionary(0, 5, undefined, undefined, "", false, false, "integer");
+        const requirements = new RequirementDictionary(0, 5, 10, 15, "", false, false, "integer");
+        assert.strictEqual(requirements.min2, 10);
+        assert.strictEqual(requirements.max2, 15);
     });
 
     test("Parameter Constructor", function () {

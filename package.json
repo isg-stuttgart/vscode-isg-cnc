@@ -92,6 +92,13 @@
                     "description": "Choose if cycle snippets should have their parameters in one line or in multiple lines",
                     "order": 33
                 },
+                "isg-cnc.cycleDiagnosticsPath": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "resource",
+                    "markdownDescription": "Path to a custom `cycles.json` used **only for cycle parameter diagnostics**. Leave this empty to use the version bundled with the extension.\n\nUse this only when working with custom cycles or targeting an older cycle version. Relative paths are resolved from the first workspace folder; absolute paths are also supported. This setting does not change cycle completion or hover data.",
+                    "order": 34
+                },
                 "isg-cnc.includeCommentsInNumbering": {
                     "type": "boolean",
                     "default": false,
@@ -218,6 +225,10 @@
                 "command": "isg-cnc.changeCycleSnippetsToMultiLine",
                 "title": "ISG-CNC: Change cycle snippet formatting to multi-line",
                 "enablement": "config.isg-cnc.cycleSnippetFormatting == 'single-line'"
+            },
+            {
+                "command": "isg-cnc.linkCycleDiagnosticsFile",
+                "title": "ISG-CNC: Link cycles.json for diagnostics"
             },
             {
                 "command": "isg-cnc.jumpIntoFileAtOffset",

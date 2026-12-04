@@ -1,6 +1,7 @@
 import { Diagnostic, DiagnosticSeverity } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { getISGCycleByName, Parameter } from "../extension-resources-output/src/cycles";
+import path = require("path");
+import { Cycle, Parameter, parseCyclesJson } from "../extension-resources-output/src/cycles";
 import { getLocale, Locale } from "./config";
 import { Match } from "./parserClasses";
 import { findMatchesWithinPrgTree } from "./parserSearching";
@@ -8,10 +9,87 @@ import { getParseResults } from "./parsingResults";
 import { MatchType } from "./matchTypes";
 import rawCycleData from "../extension-resources-output/res/cycles.json";
 import { rangeOfMatch } from "./helper";
+import * as fs from "fs";
+import { fileURLToPath } from "node:url";
+import { createFileWatcher, FileWatcher } from "./fileWatcher";
 
 const source = "isg-cnc";
 const numericValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-const valueRestrictions = getValueRestrictions();
+
+let activeCycles = indexCycles(parseCyclesJson(rawCycleData));
+let cycleFileWatcher: FileWatcher | null = null;
+let watchedCyclePath: string | null = null;
+
+/**
+ * Replaces cycle metadata used by diagnostics with a configured `cycles.json` file.
+ *
+ * An empty path restores the metadata bundled with the extension. Invalid metadata is rejected
+ * without replacing the currently active metadata.
+ *
+ * @param configuredPath The `isg-cnc.cycleDiagnosticsPath` setting value.
+ * @param workspaceRoots The workspace roots known to the language server.
+ * @param onReload Called after successfully reloading changed metadata.
+ * @param onError Called when the watched file cannot be reloaded.
+ */
+export function configureCycleDiagnostics(
+    configuredPath: string,
+    workspaceRoots: string[] | null,
+    onReload: () => void = () => undefined,
+    onError: (error: Error) => void = () => undefined
+): void {
+    if (!configuredPath.trim()) {
+        activeCycles = indexCycles(parseCyclesJson(rawCycleData));
+        disposeCycleDiagnosticsWatcher();
+        return;
+    }
+    const resolvedPath = resolveCycleDiagnosticsPath(configuredPath, workspaceRoots);
+    const parsedCycles = loadCyclesFromFile(resolvedPath);
+    const nextWatcher = createFileWatcher(
+        resolvedPath,
+        () => {
+            try {
+                activeCycles = loadCyclesFromFile(resolvedPath);
+                onReload();
+            } catch (error) {
+                onError(asError(error));
+            }
+        },
+        onError
+    );
+
+    cycleFileWatcher?.close();
+    cycleFileWatcher = nextWatcher;
+    watchedCyclePath = resolvedPath;
+    activeCycles = parsedCycles;
+}
+
+/**
+ * Stops watching the custom cycle metadata file and restores watcher bookkeeping.
+ */
+export function disposeCycleDiagnosticsWatcher(): void {
+    cycleFileWatcher?.close();
+    cycleFileWatcher = null;
+    watchedCyclePath = null;
+}
+
+/**
+ * Returns the currently watched custom cycle metadata path.
+ * Primarily useful for diagnostics and tests.
+ */
+export function getWatchedCycleDiagnosticsPath(): string | null {
+    return watchedCyclePath;
+}
+
+/** Loads and validates cycle metadata from one JSON file. */
+function loadCyclesFromFile(filePath: string): Map<string, Cycle> {
+    const customCycles = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return indexCycles(parseCyclesJson(customCycles));
+}
+
+/** Normalizes unknown caught values into errors for watcher callbacks. */
+function asError(error: unknown): Error {
+    return error instanceof Error ? error : new Error(String(error));
+}
 
 /**
  * Validates the parameter assignments of all documented ISG cycle calls in a document.
@@ -32,7 +110,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
         if (!cycleCall.name) {
             continue;
         }
-        const cycle = getISGCycleByName(cycleCall.name);
+        const cycle = activeCycles.get(path.parse(cycleCall.name).name);
         if (!cycle) {
             continue;
         }
@@ -110,8 +188,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                 continue;
             }
 
-            const restriction = valueRestrictions.get(cycle.name)?.get(parameter.name) ?? [];
-            const valueError = validateValue(parameter, restriction, valueMatch);
+            const valueError = validateValue(parameter, valueMatch);
             if (valueError) {
                 // The parser supplies the exact value range, including for multiline assignments.
                 diagnostics.push({
@@ -138,7 +215,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
  * @param valueMatch The parser match representing the assigned value.
  * @returns A localized validation error, or `null` when the value is valid or cannot be evaluated statically.
  */
-function validateValue(parameter: Parameter, restriction: number[], valueMatch: Match): string | null {
+function validateValue(parameter: Parameter, valueMatch: Match): string | null {
     // Variables and other parser matches cannot be checked without runtime evaluation.
     if (findMatchesWithinPrgTree(valueMatch.content, [MatchType.variable]).length > 0) {
         return null;
@@ -169,15 +246,15 @@ function validateValue(parameter: Parameter, restriction: number[], valueMatch: 
     if (requirements.notZero && value === 0) {
         return zeroNotAllowedMessage(parameter.name);
     }
-    if (restriction.length > 0 && !restriction.includes(value)) {
-        return invalidRestrictionMessage(parameter.name, restriction);
+    if (requirements.valueRestriction.length > 0 && !requirements.valueRestriction.includes(value)) {
+        return invalidRestrictionMessage(parameter.name, requirements.valueRestriction);
     }
 
     // A parameter with Min2/Max2 is valid when either of its documented intervals contains the value.
     const firstRangeMatches = isInsideRange(value, requirements.min, requirements.max);
     const hasSecondRange = requirements.min2 !== undefined || requirements.max2 !== undefined;
     const secondRangeMatches = hasSecondRange && isInsideRange(value, requirements.min2, requirements.max2);
-    if (!firstRangeMatches && !secondRangeMatches && restriction.length === 0) {
+    if (!firstRangeMatches && !secondRangeMatches && requirements.valueRestriction.length === 0) {
         return invalidRangeMessage(
             parameter.name,
             [requirements.min, requirements.max],
@@ -188,26 +265,35 @@ function validateValue(parameter: Parameter, restriction: number[], valueMatch: 
 }
 
 /**
- * Builds an in-memory lookup for explicit cycle parameter value restrictions.
+ * Indexes parsed cycles for efficient lookup by the name used in cycle calls.
  *
- * This field is read directly from the synchronized resource JSON because the shared `Parameter`
- * model does not currently expose `ValueRestriction`.
- *
- * @returns Allowed values indexed first by cycle name and then by parameter name.
+ * @param cycles The parsed shared cycle model.
+ * @returns A map keyed by cycle name.
  */
-function getValueRestrictions(): Map<string, Map<string, number[]>> {
-    const restrictions = new Map<string, Map<string, number[]>>();
-    for (const cycle of rawCycleData) {
-        const parameterRestrictions = new Map<string, number[]>();
-        for (const parameter of cycle.ParameterList) {
-            parameterRestrictions.set(
-                parameter.Name,
-                parameter.RequirementDictionary.ValueRestriction ?? []
-            );
-        }
-        restrictions.set(cycle.Name, parameterRestrictions);
+function indexCycles(cycles: Cycle[]): Map<string, Cycle> {
+    return new Map(cycles.map(cycle => [cycle.name, cycle]));
+}
+
+/**
+ * Resolves a custom cycle metadata path into an absolute filesystem path.
+ *
+ * @param configuredPath The path configured in VS Code.
+ * @param workspaceRoots The workspace roots known to the language server.
+ * @returns The resolved absolute path.
+ */
+function resolveCycleDiagnosticsPath(configuredPath: string, workspaceRoots: string[] | null): string {
+    const workspaceRoot = workspaceRoots?.[0];
+    const expandedPath = configuredPath.replace("${workspaceFolder}", workspaceRoot ?? "${workspaceFolder}");
+    if (expandedPath.startsWith("file:")) {
+        return fileURLToPath(expandedPath);
     }
-    return restrictions;
+    if (path.win32.isAbsolute(expandedPath) || path.posix.isAbsolute(expandedPath)) {
+        return expandedPath;
+    }
+    if (!workspaceRoot) {
+        throw new Error("A relative cycleDiagnosticsPath requires an open workspace folder.");
+    }
+    return path.resolve(workspaceRoot, expandedPath);
 }
 
 /**
