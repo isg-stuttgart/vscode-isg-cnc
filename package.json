@@ -541,6 +541,7 @@
         "lint": "eslint src server/src --ext ts --max-warnings 0",
         "generateParser": "node ./server/src/parserGenerating/generateParser.js",
         "test": "node ./out/src/test/runTest.js",
+        "test:vsix": "node ./scripts/test-vsix.cjs",
         "postinstall": "cd server && npm install"
     },
     "devDependencies": {
@@ -551,6 +552,7 @@
         "@typescript-eslint/eslint-plugin": "^8.73.0",
         "@typescript-eslint/parser": "^8.73.0",
         "@vscode/test-electron": "^3.1.0",
+        "@vscode/vsce": "^4.1.1",
         "esbuild": "^0.25.12",
         "eslint": "^10.15.0",
         "glob": "^10.3.0",
@@ -561,7 +563,8 @@
         "tsx": "^4.21.0",
         "typedoc": "^0.28.20",
         "typescript": "~6.0.3",
-        "vscode-languageserver-types": "^3.17.5"
+        "vscode-languageserver-types": "^3.17.5",
+        "yauzl": "^3.4.0"
     },
     "dependencies": {
         "ignore": "^7.0.10",

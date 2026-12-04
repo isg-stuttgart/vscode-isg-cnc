@@ -1,5 +1,5 @@
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { Range } from 'vscode-languageserver-types';
+import { Range } from 'vscode-languageserver';
 import { URI } from 'vscode-uri';
 import { Match } from './parserClasses';
 
