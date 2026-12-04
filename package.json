@@ -524,8 +524,8 @@
     },
     "scripts": {
         "vscode:prepublish": "npm run compile",
-        "compile": "tsc -p ./ && tsc -p ./server && esbuild src/browser.ts --bundle --platform=browser --format=cjs --target=es2021 --external:vscode --outfile=out/src/browser.js",
-        "watch": "tsc -watch -p ./ && tsc -watch -p ./server",
+        "compile": "node ./node_modules/typescript-next/bin/tsc -p ./ && node ./node_modules/typescript-next/bin/tsc -p ./server && esbuild src/browser.ts --bundle --platform=browser --format=cjs --target=es2021 --external:vscode --outfile=out/src/browser.js",
+        "watch": "node ./node_modules/typescript-next/bin/tsc -watch -p ./ && node ./node_modules/typescript-next/bin/tsc -watch -p ./server",
         "pretest": "npm run compile && npm run lint",
         "lint": "eslint src server/src --ext ts --max-warnings 0",
         "generateParser": "node ./server/src/parserGenerating/generateParser.js",
@@ -549,7 +549,8 @@
         "ts-pegjs": "^4.2.3",
         "tsx": "^4.21.0",
         "typedoc": "^0.28.20",
-        "typescript": "~7.0.2",
+        "typescript": "~6.0.3",
+        "typescript-next": "npm:typescript@~7.0.2",
         "vscode-languageserver-types": "^3.17.5"
     },
     "dependencies": {
