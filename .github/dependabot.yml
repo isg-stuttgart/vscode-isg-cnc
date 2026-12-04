@@ -4,7 +4,7 @@ updates:
     directory: "/"
     target-branch: "develop"
     schedule:
-      interval: "monthly"
+      interval: "semiannually"
     open-pull-requests-limit: 10
     groups:
       # Bundle all minor/patch updates into a single PR; majors stay separate.
@@ -21,7 +21,7 @@ updates:
     directory: "/server"
     target-branch: "develop"
     schedule:
-      interval: "monthly"
+      interval: "semiannually"
     open-pull-requests-limit: 10
     groups:
       minor-and-patch:
@@ -33,7 +33,7 @@ updates:
     directory: "/"
     target-branch: "develop"
     schedule:
-      interval: "monthly"
+      interval: "semiannually"
     groups:
       # Action bumps are low-risk; bundle them all into one PR.
       github-actions:
