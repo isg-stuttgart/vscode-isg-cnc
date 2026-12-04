@@ -206,8 +206,7 @@ function getVariableEvents(parseResults: ParseResults): VariableEvent[] {
 
 /** Parses the literal initializer and optional type from a variable declaration match. */
 function parseDeclarationEvent(match: Match): VariableEvent[] {
-    const variable = findMatches(match.content, MatchType.variable)[0];
-    if (!variable?.name || variable.text !== variable.name) {
+    if (!match.name) {
         return [];
     }
     const typeMatch = findMatches(match.content, MatchType.variableType)[0];
@@ -215,7 +214,7 @@ function parseDeclarationEvent(match: Match): VariableEvent[] {
     const stringLength = typeMatch?.text.match(/\[(\d+)\]/)?.[1];
     return [{
         offset: match.location.start.offset,
-        variableName: variable.name,
+        variableName: match.name,
         value: valueMatch && isTrackedLiteral(valueMatch.text.trim()) ? {
             text: valueMatch.text.trim(),
             declaredType: parseVariableDataType(typeMatch?.text),

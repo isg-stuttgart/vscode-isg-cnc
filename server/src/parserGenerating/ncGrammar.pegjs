@@ -260,9 +260,14 @@ var_block "var_block"                                       // a block of variab
 }
 
 var_dec                                                     // var declaration
-= content:(id:var_name $(var_index?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
+= content:(id:var_dec_name $(var_index?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
   numberableLinesUnsorted.add(location().start.line);
-  return new Match(types.varDeclaration, content, location(), text(), content[0].name)
+  const matchLocation = location();
+  const matchText = text();
+  const trailingWhitespace = matchText.length - matchText.trimEnd().length;
+  matchLocation.end.offset -= trailingWhitespace;
+  matchLocation.end.column -= trailingWhitespace;
+  return new Match(types.varDeclaration, content, matchLocation, matchText.trimEnd(), content[0])
 }
 
 
@@ -309,7 +314,10 @@ variable_assignment
 }
 
 variable_assignment_value
-= value:$(!line_comment !linebreak !"\\" .)+ {
+= value:$("[" [^\]]* "]") {
+  return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
+}
+/ value:$(!line_comment !linebreak !"\\" .)+ {
   return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
 }
 / value:$("") {
