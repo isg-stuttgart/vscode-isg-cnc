@@ -20,6 +20,7 @@ import { changeLanguageMode } from "./util/config/configNode";
 import { alignComments, alignEqualSigns } from "./util/aligning";
 import { highlightNonAsciiChars } from "./util/fileNavigation/nonAsciiWithOutputChannel";
 import { jumpIntoFileAtOffset } from "./util/fileNavigation/fileoffset";
+import { linkCycleDiagnosticsFile } from "./util/config/configNode";
 //NC-file sidebar tree provider
 export let fileContentProvider: fileContentTree.FileContentProvider;
 // package.json information
@@ -145,6 +146,9 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand("isg-cnc.changeCycleSnippetsToMultiLine", async () =>
             await vscode.workspace.getConfiguration("isg-cnc").update("cycleSnippetFormatting", "multi-line", vscode.ConfigurationTarget.Workspace)
         ),
+        vscode.commands.registerCommand("isg-cnc.linkCycleDiagnosticsFile", async () => {
+            await linkCycleDiagnosticsFile();
+        }),
     );
 
     //sorting of sidebar content

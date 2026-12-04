@@ -30,6 +30,8 @@ Visual Studio Code V1.73.1 or higher
 ## Feature Listing
   ### Editing
   - Snippets and Hover information for ISG Cycle Calls and their parameters
+  - Diagnostics for unknown or missing cycle parameters, missing values, type errors, and values outside their documented ranges
+  - Locally trackable variable values are resolved for cycle diagnostics and displayed in hover information
   - Code completion
   - Code formatting
   - Add and remove blocknumbers
@@ -59,6 +61,75 @@ Visual Studio Code V1.73.1 or higher
     > compatibility, not as a strong, general-purpose security feature.
 
 ## Feature Details
+### Custom cycle diagnostics metadata
+
+Cycle parameter diagnostics use the `cycles.json` bundled with the extension by default. Most users
+do not need to change it.
+
+Link a custom file only if:
+
+- you develop or maintain custom cycles whose parameters differ from the bundled metadata,
+- you need support for an older cycle version with different names, required parameters, types,
+  ranges, or allowed values,
+- or you intentionally validate a project against a controlled cycle metadata snapshot.
+
+The custom file must be a valid `cycles.json` using the same schema as the
+[`cycles.json` bundled in this repository](https://github.com/isg-stuttgart/vscode-isg-cnc/blob/develop/server/extension-resources-output/res/cycles.json).
+Changing only a few fields in an unsupported format is not sufficient: the complete cycle entries
+must still contain their normal descriptions, parameter lists, requirements, license, subcycle list,
+and version fields.
+
+#### Link through the Command Palette
+
+1. Open the Command Palette with `Ctrl+Shift+P`.
+2. Run **ISG-CNC: Link cycles.json for diagnostics**.
+3. Select the desired JSON file.
+
+Files inside a workspace are stored as relative workspace paths. Files outside the workspace are
+stored as absolute paths. The link remains active until the setting is changed or cleared.
+
+The extension watches the linked file. After a successful change, all open CNC documents are
+revalidated automatically. Invalid JSON or invalid cycle metadata does not replace the last valid
+metadata; VS Code shows an error message instead.
+
+#### Set or clear the path manually
+
+Open `.vscode/settings.json` and set:
+
+```json
+{
+  "isg-cnc.cycleDiagnosticsPath": "config/cycles.json"
+}
+```
+
+Relative paths are resolved from the first workspace folder. Absolute paths are also supported.
+The `${workspaceFolder}` form is accepted as well:
+
+```json
+{
+  "isg-cnc.cycleDiagnosticsPath": "${workspaceFolder}/config/cycles.json"
+}
+```
+
+Set the value to an empty string or remove the setting to return to the `cycles.json` bundled with
+the extension:
+
+```json
+{
+  "isg-cnc.cycleDiagnosticsPath": ""
+}
+```
+
+This setting affects diagnostics only. Cycle completion and hover continue to use the metadata bundled
+with the extension because those features rely on the generated `genericCycles.json` format.
+Consequently, a custom cycle can be validated correctly even if it does not yet have custom
+completion or cycle documentation entries.
+
+Variable values can be used by diagnostics when they are statically clear, for example a literal
+`#VAR` initializer or the latest literal assignment before a cycle call. Assignments in control flow
+produce conservative "possible value" handling: a known invalid path is reported as a warning rather
+than a definite error. Unknown or computed runtime values are not converted into guessed errors.
+
 ### Sub Program Comments
 You can define doc comments for your subprograms, cycles, Goto-Labels, Goto-Blocknumber, variables like this:
 ```nc

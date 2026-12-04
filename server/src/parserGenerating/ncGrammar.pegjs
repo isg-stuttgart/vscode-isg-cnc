@@ -22,6 +22,8 @@
       globalCycleCallName: "globalCycleCallName",
       cycleParameter: "cycleParameter",
       cycleParameterAssignment: "cycleParameterAssignment",
+      cycleParameterValue: "cycleParameterValue",
+      cycleCallIncomplete: "cycleCallIncomplete",
       cycleParamList: "cycleParamList",
       
       // other
@@ -37,6 +39,9 @@
       blockNumberLabel: "blockNumberLabel",
       varDeclaration: "varDeclaration",
       variable:"variable",
+      variableAssignment: "variableAssignment",
+      variableAssignmentValue: "variableAssignmentValue",
+      variableType: "variableType",
       lineComment : "lineComment",
       blockComment: "blockComment",
       
@@ -255,18 +260,27 @@ var_block "var_block"                                       // a block of variab
 }
 
 var_dec                                                     // var declaration
-= id:var_dec_name $(var_index?) $(grayspaces ":" grayspaces data_type grayspaces)? $initialization?{
+= content:(id:var_dec_name $(var_index?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
   numberableLinesUnsorted.add(location().start.line);
-  return new Match(types.varDeclaration, null, location(), text(), id)
+  const matchLocation = location();
+  const matchText = text();
+  const trailingWhitespace = matchText.length - matchText.trimEnd().length;
+  matchLocation.end.offset -= trailingWhitespace;
+  matchLocation.end.column -= trailingWhitespace;
+  return new Match(types.varDeclaration, content, matchLocation, matchText.trimEnd(), content[0])
 }
 
 
 var_index
 = ("." name)/(("[" integer "]")*)
 
-initialization
-= grayspaces "=" grayspaces
-  (("["[^\]]* "]")/number/string)
+variable_type
+= type:data_type {
+  return new Match(types.variableType, null, location(), text(), text());
+}
+
+variable_initialization
+= grayspaces "=" grayspaces variable_assignment_value
 
 endvar_line
 = (!"#ENDVAR" non_linebreak)* "#ENDVAR"
@@ -286,12 +300,29 @@ default_block                                                // line with any wh
 = (whitespace+
 / comment                                             
 / prg_call
+/ variable_assignment
 / var
 / command
 / parameter
 / label
 / trash)+
 linebreak?
+
+variable_assignment
+= content:(var grayspaces "=" grayspaces variable_assignment_value) {
+  return new Match(types.variableAssignment, content, location(), text(), content[0].name);
+}
+
+variable_assignment_value
+= value:$("[" [^\]]* "]") {
+  return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
+}
+/ value:$(!line_comment !linebreak !"\\" .)+ {
+  return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
+}
+/ value:$("") {
+  return new Match(types.variableAssignmentValue, value, location(), value, "");
+}
 
 
 trash                                                       // tokens which cannot be matched by other rules at the moment
@@ -355,13 +386,23 @@ prg_name_string
 cycle_call "cycle_call"
 = content:(("LL"/"L") gap "CYCLE" grayspaces
   "[" grayspaces ($("NAME" grayspaces "=" grayspaces) prg_name)
-  cycle_params grayline* "]"){                              // brackets can contain a multline or a singleline
+  cycle_params cycle_call_closing){                           // brackets can contain a multline or a singleline
   const type = content[0]==="LL"?types.localCycleCall:types.globalCycleCall
   const nameType = content[0]==="LL"?types.localCycleCallName:types.globalCycleCallName
   let nameLM = content[6][1]                                // LightMatch of the cycle name
   const nameMatch = new Match(nameType, null, nameLM.location, nameLM.text, nameLM.text)
   content[6][1] = nameMatch                                 // replace nameLightMatch with nameMatch  
   return new Match(type, content, location(), text(), nameLM.text);
+}
+
+cycle_call_closing
+= "]"
+/ cycle_call_incomplete
+/ grayline+ ("]" / cycle_call_incomplete)
+
+cycle_call_incomplete
+= &("\r\n" / "\r" / "\n" / !.) {
+  return new Match(types.cycleCallIncomplete, null, location(), text(), null);
 }
 
 cycle_params = content:(cycle_call_param_multiline/cycle_call_param_line) {
@@ -385,8 +426,12 @@ param = content:("@" $("P"non_neg_integer)){                // one parameter of 
 }
 
 paramAssignement =                                          // one param assignement, meaning a param name followed by a var/string/value
-content:(param grayspaces "=" grayspaces value:(var/string/cycle_call_param_line_trash_token?)){
+content:(param grayspaces "=" grayspaces cycle_param_value){
   return new Match(types.cycleParameterAssignment, content, location(), text(), content[0].name);
+}
+
+cycle_param_value = content:(var/string/cycle_call_param_line_trash_token?) {
+  return new Match(types.cycleParameterValue, content, location(), text(), null);
 }
 
 cycle_call_param_line_trash_token                           // trashes non-relevant tokens in cycle call parameters

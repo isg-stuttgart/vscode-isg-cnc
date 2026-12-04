@@ -29,9 +29,19 @@ Types of changes:
 
 ### Added
 
+- Diagnostics for ISG cycle calls [Issue #234](https://github.com/isg-stuttgart/vscode-isg-cnc/issues/234):
+  - unknown parameters and missing required parameters are reported,
+  - assigned literal values are checked against types, ranges, `NotZero`, and discrete value restrictions,
+  - incomplete cycle calls retain their parsed parameters and report a missing closing bracket,
+  - custom `cycles.json` metadata can be linked with `ISG-CNC: Link cycles.json for diagnostics` or the `isg-cnc.cycleDiagnosticsPath` setting,
+  - linked metadata files are watched and automatically reload after successful validation.
+- Variable value tracking for unambiguous sequential literal declarations and assignments. Cycle
+  diagnostics use these values where possible, uncertain control-flow paths produce warnings, and
+  variable hover information displays known or possible values.
 - Update of generic data from [extension-resources repository](https://github.com/isg-stuttgart/extension-ressources) for additional/updatable hover and completion information.
 
 ### Fixed
+
 - Fixed parsing issue where the end of control blocks was trashed instead of being recognized as end of control block [Issue # 168](https://github.com/isg-stuttgart/vscode-isg-cnc/issues/168)
 - Reviewed AI-generated changes and selectively adopted the valid correctness, performance and security fixes after manual validation and adjustment [Pull Request # 180](https://github.com/isg-stuttgart/vscode-isg-cnc/pull/180).
 

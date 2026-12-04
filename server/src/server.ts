@@ -20,6 +20,8 @@ import { getCompletions, updateStaticCycleCompletions, updateStaticGeneralComple
 import { getHoverInformation } from './hover';
 import { getParseResults } from './parsingResults';
 import { provideDocumentFormattingEdits } from './formatter';
+import { getCycleDiagnostics } from './diagnostics';
+import { configureCycleDiagnostics, disposeCycleDiagnosticsWatcher } from './diagnostics';
 // Create a connection for the server.
 // If --stdio flag is passed, use stdio transport; otherwise use IPC (default).
 // This allows the server to work both as a VS Code extension and as a remote LSP server over WebSocket.
@@ -36,6 +38,12 @@ let hasWorkspaceFolderCapability = false;
 let singleFileMode = false;
 let rootPath: string | null;
 let workspaceFolderUris: string[] | null = null;
+
+/** Pending diagnostic updates, indexed by document URI. */
+const diagnosticTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Delay used for frequent document changes before parsing and validating again. */
+const DIAGNOSTIC_DELAY_MS = 200;
 
 connection.onInitialize(async (params: InitializeParams) => {
 	connection.console.log("Initializing ISG-CNC Language Server");
@@ -219,6 +227,68 @@ function getOpenDocs(): Map<string, TextDocument> {
 	return openDocs;
 }
 
+documents.onDidOpen(event => {
+	// Validate newly opened documents so diagnostics are available without waiting for an edit.
+	scheduleCycleDiagnostics(event.document);
+});
+
+documents.onDidChangeContent(event => {
+	// Debouncing keeps parsing out of the keystroke's incremental-change hot path.
+	scheduleCycleDiagnostics(event.document);
+});
+
+documents.onDidClose(event => {
+	// Cancel pending work and remove diagnostics for documents that are no longer open.
+	const timer = diagnosticTimers.get(event.document.uri);
+	if (timer) {
+		clearTimeout(timer);
+		diagnosticTimers.delete(event.document.uri);
+	}
+	void connection.sendDiagnostics({ uri: event.document.uri, diagnostics: [] });
+});
+
+/**
+ * Schedules cycle-parameter validation for a document after the diagnostic debounce delay.
+ *
+ * A new schedule cancels any pending validation for the same URI. The captured document version
+ * prevents stale work from publishing diagnostics after another edit has arrived.
+ *
+ * @param document The latest open document version to validate.
+ */
+function scheduleCycleDiagnostics(document: TextDocument) {
+	// Group consecutive edits so parsing and publishing do not run for every change.
+	const existingTimer = diagnosticTimers.get(document.uri);
+	if (existingTimer) {
+		clearTimeout(existingTimer);
+	}
+	const version = document.version;
+	diagnosticTimers.set(document.uri, setTimeout(() => {
+		diagnosticTimers.delete(document.uri);
+
+		// Confirm that the document still exists and that no newer version superseded this schedule.
+		const currentDocument = documents.get(document.uri);
+		if (!currentDocument || currentDocument.version !== version) {
+			return;
+		}
+		try {
+			// Publishing the version allows the client to discard results that have become stale.
+			void connection.sendDiagnostics({
+				uri: currentDocument.uri,
+				version: currentDocument.version,
+				diagnostics: getCycleDiagnostics(currentDocument)
+			});
+		} catch (error) {
+			// Parsing incomplete text while editing should not leave old diagnostics displayed.
+			connection.console.warn("Validating cycle parameters failed while editing: " + getErrorMessage(error));
+			void connection.sendDiagnostics({
+				uri: currentDocument.uri,
+				version: currentDocument.version,
+				diagnostics: []
+			});
+		}
+	}, DIAGNOSTIC_DELAY_MS));
+}
+
 // Make the text document manager listen on the connection
 // for open, change and close text document events
 documents.listen(connection);
@@ -253,6 +323,10 @@ connection.onDidChangeConfiguration(async () => {
 	await updateConfig();
 });
 
+connection.onShutdown(() => {
+	disposeCycleDiagnosticsWatcher();
+});
+
 /**
  * Fetches the workspace configuration and updates the languageIDs associated with the isg-cnc language.
  */
@@ -271,6 +345,27 @@ async function updateConfig() {
 	}
 
 	config.updateSettings(workspaceConfig);
+	try {
+		configureCycleDiagnostics(
+			config.getCycleDiagnosticsPath(),
+			getRootPaths(),
+			() => {
+				connection.console.info("Reloaded custom cycle diagnostics metadata.");
+				documents.all().forEach(scheduleCycleDiagnostics);
+			},
+			error => {
+				const message = "Failed to reload custom cycle diagnostics metadata: " + getErrorMessage(error);
+				connection.console.error(message);
+				void connection.window.showErrorMessage(message);
+			}
+		);
+	} catch (error) {
+		const message = "Failed to load custom cycle diagnostics metadata: " + getErrorMessage(error);
+		connection.console.error(message);
+		void connection.window.showErrorMessage(message);
+	}
+	// Locale changes can alter diagnostic messages for every currently open document.
+	documents.all().forEach(scheduleCycleDiagnostics);
 
 	// if a setting, relevant for cycle settings is changed, update the cycle completions
 	if (

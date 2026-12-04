@@ -1,0 +1,484 @@
+import { Diagnostic, DiagnosticSeverity } from "vscode-languageserver";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import path = require("path");
+import { Cycle, Parameter, parseCyclesJson } from "../extension-resources-output/src/cycles";
+import { getLocale, Locale } from "./config";
+import { Match } from "./parserClasses";
+import { findMatchesWithinPrgTree } from "./parserSearching";
+import { getParseResults } from "./parsingResults";
+import { MatchType } from "./matchTypes";
+import rawCycleData from "../extension-resources-output/res/cycles.json";
+import { rangeOfMatch } from "./helper";
+import * as fs from "fs";
+import { fileURLToPath } from "node:url";
+import { createFileWatcher, FileWatcher } from "./fileWatcher";
+import { getVariableStateAt } from "./variableTracking";
+
+const source = "isg-cnc";
+const numericValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+let activeCycles = indexCycles(parseCyclesJson(rawCycleData));
+let cycleFileWatcher: FileWatcher | null = null;
+let watchedCyclePath: string | null = null;
+
+/**
+ * Replaces cycle metadata used by diagnostics with a configured `cycles.json` file.
+ *
+ * An empty path restores the metadata bundled with the extension. Invalid metadata is rejected
+ * without replacing the currently active metadata.
+ *
+ * @param configuredPath The `isg-cnc.cycleDiagnosticsPath` setting value.
+ * @param workspaceRoots The workspace roots known to the language server.
+ * @param onReload Called after successfully reloading changed metadata.
+ * @param onError Called when the watched file cannot be reloaded.
+ */
+export function configureCycleDiagnostics(
+    configuredPath: string,
+    workspaceRoots: string[] | null,
+    onReload: () => void = () => undefined,
+    onError: (error: Error) => void = () => undefined
+): void {
+    if (!configuredPath.trim()) {
+        activeCycles = indexCycles(parseCyclesJson(rawCycleData));
+        disposeCycleDiagnosticsWatcher();
+        return;
+    }
+    const resolvedPath = resolveCycleDiagnosticsPath(configuredPath, workspaceRoots);
+    const parsedCycles = loadCyclesFromFile(resolvedPath);
+    const nextWatcher = createFileWatcher(
+        resolvedPath,
+        () => {
+            try {
+                activeCycles = loadCyclesFromFile(resolvedPath);
+                onReload();
+            } catch (error) {
+                onError(asError(error));
+            }
+        },
+        onError
+    );
+
+    cycleFileWatcher?.close();
+    cycleFileWatcher = nextWatcher;
+    watchedCyclePath = resolvedPath;
+    activeCycles = parsedCycles;
+}
+
+/**
+ * Stops watching the custom cycle metadata file and restores watcher bookkeeping.
+ */
+export function disposeCycleDiagnosticsWatcher(): void {
+    cycleFileWatcher?.close();
+    cycleFileWatcher = null;
+    watchedCyclePath = null;
+}
+
+/**
+ * Returns the currently watched custom cycle metadata path.
+ * Primarily useful for diagnostics and tests.
+ */
+export function getWatchedCycleDiagnosticsPath(): string | null {
+    return watchedCyclePath;
+}
+
+/** Loads and validates cycle metadata from one JSON file. */
+function loadCyclesFromFile(filePath: string): Map<string, Cycle> {
+    const customCycles = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return indexCycles(parseCyclesJson(customCycles));
+}
+
+/** Normalizes unknown caught values into errors for watcher callbacks. */
+function asError(error: unknown): Error {
+    return error instanceof Error ? error : new Error(String(error));
+}
+
+/**
+ * Validates the parameter assignments of all documented ISG cycle calls in a document.
+ *
+ * @param document The document whose parsed cycle calls should be validated.
+ * @returns Diagnostics for unknown parameters, missing required parameters, and invalid values.
+ */
+export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
+    // Reuse the shared parser cache because the same document is also parsed by other language features.
+    const parseResults = getParseResults(document.getText());
+    const cycleCalls = findMatchesWithinPrgTree(
+        parseResults.results.fileTree,
+        [MatchType.globalCycleCall]
+    );
+    const diagnostics: Diagnostic[] = [];
+
+    for (const cycleCall of cycleCalls) {
+        if (!cycleCall.name) {
+            continue;
+        }
+        const cycle = activeCycles.get(path.parse(cycleCall.name).name);
+        if (!cycle) {
+            continue;
+        }
+
+        const incompleteCall = findMatchesWithinPrgTree(
+            cycleCall.content,
+            [MatchType.cycleCallIncomplete]
+        )[0] ?? null;
+        if (incompleteCall) {
+            diagnostics.push({
+                severity: DiagnosticSeverity.Error,
+                range: rangeOfMatch(document, incompleteCall),
+                source,
+                code: "cycle-missing-closing-bracket",
+                message: missingClosingBracketMessage()
+            });
+        }
+
+        const assignments = findMatchesWithinPrgTree(
+            cycleCall.content,
+            [MatchType.cycleParameterAssignment]
+        );
+        const assignedNames = new Set(assignments.map(assignment => assignment.name));
+        const missingParameters = cycle.parameterList.filter(
+            parameter => parameter.requirementDictionary.required && !assignedNames.has(parameter.name)
+        );
+
+        // A missing parameter has no source token to mark, so highlight the containing call instead.
+        if (missingParameters.length > 0) {
+            diagnostics.push({
+                severity: DiagnosticSeverity.Error,
+                range: rangeOfMatch(document, cycleCall),
+                source,
+                code: "cycle-missing-required-parameter",
+                message: missingRequiredMessage(cycle.name, missingParameters.map(parameter => parameter.name))
+            });
+        }
+
+        // Validate each assignment within the cycle call.
+        for (const assignment of assignments) {
+            const parameter = cycle.parameterList.find(item => item.name === assignment.name);
+            const parameterMatch = findMatchesWithinPrgTree(
+                assignment.content,
+                [MatchType.cycleParameter]
+            )[0] ?? null;
+
+            // For unknown names, the parameter identifier is more useful than its assigned value.
+            if (!parameter) {
+                if (parameterMatch) {
+                    diagnostics.push({
+                        severity: DiagnosticSeverity.Error,
+                        range: rangeOfMatch(document, parameterMatch),
+                        source,
+                        code: "cycle-unknown-parameter",
+                        message: unknownParameterMessage(cycle.name, assignment.name ?? assignment.text)
+                    });
+                }
+                continue;
+            }
+
+            const valueMatch = findMatchesWithinPrgTree(
+                assignment.content,
+                [MatchType.cycleParameterValue]
+            )[0] ?? null;
+            if (!valueMatch || valueMatch.text.length === 0) {
+                if (parameterMatch) {
+                    diagnostics.push({
+                        severity: DiagnosticSeverity.Error,
+                        range: rangeOfMatch(document, parameterMatch),
+                        source,
+                        code: "cycle-missing-parameter-value",
+                        message: missingValueMessage(parameter.name)
+                    });
+                }
+                continue;
+            }
+
+            const valueResult = validateValue(parameter, valueMatch, getParseResults(document.getText()));
+            if (valueResult) {
+                // The parser supplies the exact value range, including for multiline assignments.
+                diagnostics.push({
+                    severity: valueResult.severity,
+                    range: rangeOfMatch(document, valueMatch),
+                    source,
+                    code: "cycle-parameter-value",
+                    message: valueResult.message
+                });
+            }
+        }
+    }
+
+    return diagnostics;
+}
+
+/**
+ * Checks one statically evaluable parameter value against its cycle metadata.
+ *
+ * Dynamic parser matches, such as variables, are accepted because their runtime values are unknown.
+ *
+ * @param parameter The documented cycle parameter.
+ * @param restriction The explicit allowed-value list from `cycles.json`.
+ * @param valueMatch The parser match representing the assigned value.
+ * @returns A localized validation error, or `null` when the value is valid or cannot be evaluated statically.
+ */
+interface ParameterValueDiagnostic {
+    severity: DiagnosticSeverity;
+    message: string;
+}
+
+function validateValue(
+    parameter: Parameter,
+    valueMatch: Match,
+    parseResults: ReturnType<typeof getParseResults>
+): ParameterValueDiagnostic | null {
+    const variableMatches = findMatchesWithinPrgTree(valueMatch.content, [MatchType.variable]);
+    if (variableMatches.length > 0) {
+        const variable = variableMatches[0];
+        const state = getVariableStateAt(
+            parseResults,
+            variable.name ?? variable.text,
+            { line: variable.location.start.line - 1, character: variable.location.start.column - 1 }
+        );
+        const errors = state.values
+            .map(value => validateLiteralValue(parameter, value.text))
+            .filter((message): message is string => message !== null);
+        if (state.certainty === "certain" && !state.hasUnknownPath && errors.length === 0) {
+            return null;
+        }
+        if (state.certainty === "certain" && errors[0]) {
+            return { severity: DiagnosticSeverity.Error, message: errors[0] };
+        }
+        if (errors.length > 0) {
+            return {
+                severity: DiagnosticSeverity.Warning,
+                message: uncertainValueMessage(parameter.name, errors)
+            };
+        }
+        return null;
+    }
+
+    const error = validateLiteralValue(parameter, valueMatch.text);
+    return error ? { severity: DiagnosticSeverity.Error, message: error } : null;
+}
+
+/** Validates one literal value without considering control flow. */
+function validateLiteralValue(parameter: Parameter, text: string): string | null {
+    const isNumeric = numericValuePattern.test(text);
+    const type = parameter.requirementDictionary.type.toLowerCase();
+
+    // String parameters accept quoted strings and non-numeric expression text, but not numeric literals.
+    if (type === "string") {
+        return quotedStringPattern(text) || !isNumeric
+            ? null
+            : invalidTypeMessage(parameter.name, type);
+    }
+
+    // Unrecognized expression text is dynamic and therefore intentionally not diagnosed.
+    if (!isNumeric) {
+        return quotedStringPattern(text)
+            ? invalidTypeMessage(parameter.name, type)
+            : null;
+    }
+
+    const value = Number(text);
+    const requirements = parameter.requirementDictionary;
+    if ((type === "integer" || type === "int") && !Number.isInteger(value)) {
+        return invalidTypeMessage(parameter.name, type);
+    }
+    if (requirements.notZero && value === 0) {
+        return zeroNotAllowedMessage(parameter.name);
+    }
+    if (requirements.valueRestriction.length > 0 && !requirements.valueRestriction.includes(value)) {
+        return invalidRestrictionMessage(parameter.name, requirements.valueRestriction);
+    }
+
+    // A parameter with Min2/Max2 is valid when either of its documented intervals contains the value.
+    const firstRangeMatches = isInsideRange(value, requirements.min, requirements.max);
+    const hasSecondRange = requirements.min2 !== undefined || requirements.max2 !== undefined;
+    const secondRangeMatches = hasSecondRange && isInsideRange(value, requirements.min2, requirements.max2);
+    if (!firstRangeMatches && !secondRangeMatches && requirements.valueRestriction.length === 0) {
+        return invalidRangeMessage(
+            parameter.name,
+            [requirements.min, requirements.max],
+            hasSecondRange ? [requirements.min2, requirements.max2] : undefined
+        );
+    }
+    return null;
+}
+
+/**
+ * Indexes parsed cycles for efficient lookup by the name used in cycle calls.
+ *
+ * @param cycles The parsed shared cycle model.
+ * @returns A map keyed by cycle name.
+ */
+function indexCycles(cycles: Cycle[]): Map<string, Cycle> {
+    return new Map(cycles.map(cycle => [cycle.name, cycle]));
+}
+
+function uncertainValueMessage(parameterName: string, errors: string[]): string {
+    const details = errors[0];
+    return getLocale() === Locale.de
+        ? `Der Wert für @${parameterName} könnte ungültig sein, abhängig vom Kontrollfluss. ${details}`
+        : `The value for @${parameterName} may be invalid depending on control flow. ${details}`;
+}
+
+/**
+ * Resolves a custom cycle metadata path into an absolute filesystem path.
+ *
+ * @param configuredPath The path configured in VS Code.
+ * @param workspaceRoots The workspace roots known to the language server.
+ * @returns The resolved absolute path.
+ */
+function resolveCycleDiagnosticsPath(configuredPath: string, workspaceRoots: string[] | null): string {
+    const workspaceRoot = workspaceRoots?.[0];
+    const expandedPath = configuredPath.replace("${workspaceFolder}", workspaceRoot ?? "${workspaceFolder}");
+    if (expandedPath.startsWith("file:")) {
+        return fileURLToPath(expandedPath);
+    }
+    if (path.win32.isAbsolute(expandedPath) || path.posix.isAbsolute(expandedPath)) {
+        return expandedPath;
+    }
+    if (!workspaceRoot) {
+        throw new Error("A relative cycleDiagnosticsPath requires an open workspace folder.");
+    }
+    return path.resolve(workspaceRoot, expandedPath);
+}
+
+/**
+ * Checks whether a source value is a quoted string literal.
+ *
+ * @param text The source text to inspect.
+ * @returns Whether the text starts and ends with a double quote.
+ */
+function quotedStringPattern(text: string): boolean {
+    return text.length >= 2 && text.startsWith("\"") && text.endsWith("\"");
+}
+
+/**
+ * Checks whether a value belongs to an inclusive numeric interval.
+ *
+ * @param value The numeric value to check.
+ * @param min The optional lower bound.
+ * @param max The optional upper bound.
+ * @returns `true` when both available bounds accept the value.
+ */
+function isInsideRange(value: number, min: number | undefined, max: number | undefined): boolean {
+    return (min === undefined || value >= min) && (max === undefined || value <= max);
+}
+
+/**
+ * Creates a localized diagnostic message for missing required parameters.
+ *
+ * @param cycleName The called cycle name.
+ * @param parameterNames The missing parameter names without their `@` prefix.
+ * @returns The localized diagnostic message.
+ */
+function missingRequiredMessage(cycleName: string, parameterNames: string[]): string {
+    const names = parameterNames.map(name => `@${name}`).join(", ");
+    return getLocale() === Locale.de
+        ? `Dem Zyklusaufruf ${cycleName} fehlen erforderliche Parameter: ${names}`
+        : `Cycle call ${cycleName} is missing required parameters: ${names}`;
+}
+
+/**
+ * Creates a localized diagnostic message for a cycle call missing its closing bracket.
+ *
+ * @returns The localized diagnostic message.
+ */
+function missingClosingBracketMessage(): string {
+    return getLocale() === Locale.de
+        ? "Der Zyklusaufruf hat keine schließende eckige Klammer ]."
+        : "The cycle call is missing a closing square bracket ].";
+}
+
+/**
+ * Creates a localized diagnostic message for an unsupported parameter name.
+ *
+ * @param cycleName The called cycle name.
+ * @param parameterName The unsupported parameter name.
+ * @returns The localized diagnostic message.
+ */
+function unknownParameterMessage(cycleName: string, parameterName: string): string {
+    const name = parameterName.startsWith("@") ? parameterName : `@${parameterName}`;
+    return getLocale() === Locale.de
+        ? `Der Parameter ${name} wird vom Zyklus ${cycleName} nicht unterstützt.`
+        : `Parameter ${name} is not supported by cycle ${cycleName}.`;
+}
+
+/**
+ * Creates a localized diagnostic message for an assignment without a value.
+ *
+ * @param parameterName The assigned parameter name.
+ * @returns The localized diagnostic message.
+ */
+function missingValueMessage(parameterName: string): string {
+    return getLocale() === Locale.de
+        ? `Dem Parameter @${parameterName} fehlt ein Wert.`
+        : `Parameter @${parameterName} is missing a value.`;
+}
+
+/**
+ * Creates a localized diagnostic message for a literal with the wrong type.
+ *
+ * @param parameterName The assigned parameter name.
+ * @param type The expected metadata type.
+ * @returns The localized diagnostic message.
+ */
+function invalidTypeMessage(parameterName: string, type: string): string {
+    return getLocale() === Locale.de
+        ? `Der Wert für @${parameterName} muss vom Typ ${type} sein.`
+        : `The value for @${parameterName} must be of type ${type}.`;
+}
+
+/**
+ * Creates a localized diagnostic message for a parameter that rejects zero.
+ *
+ * @param parameterName The assigned parameter name.
+ * @returns The localized diagnostic message.
+ */
+function zeroNotAllowedMessage(parameterName: string): string {
+    return getLocale() === Locale.de
+        ? `Der Wert 0 ist für @${parameterName} nicht zulässig.`
+        : `The value 0 is not allowed for @${parameterName}.`;
+}
+
+/**
+ * Creates a localized diagnostic message for a value outside an explicit allowed-value list.
+ *
+ * @param parameterName The assigned parameter name.
+ * @param values The permitted values.
+ * @returns The localized diagnostic message.
+ */
+function invalidRestrictionMessage(parameterName: string, values: number[]): string {
+    const allowed = values.join(", ");
+    return getLocale() === Locale.de
+        ? `Der Wert für @${parameterName} ist nicht zulässig. Erlaubt sind: ${allowed}.`
+        : `The value for @${parameterName} is not allowed. Allowed values: ${allowed}.`;
+}
+
+/**
+ * Creates a localized diagnostic message for a value outside all permitted ranges.
+ *
+ * @param parameterName The assigned parameter name.
+ * @param firstRange The parameter's primary inclusive range.
+ * @param secondRange The optional secondary inclusive range.
+ * @returns The localized diagnostic message.
+ */
+function invalidRangeMessage(
+    parameterName: string,
+    firstRange: [number | undefined, number | undefined],
+    secondRange?: [number | undefined, number | undefined]
+): string {
+    const ranges = [formatRange(firstRange), ...(secondRange ? [formatRange(secondRange)] : [])].join(" or ");
+    return getLocale() === Locale.de
+        ? `Der Wert für @${parameterName} liegt außerhalb des zulässigen Wertebereichs: ${ranges}.`
+        : `The value for @${parameterName} is outside the allowed range: ${ranges}.`;
+}
+
+/**
+ * Formats an inclusive numeric range for use in a diagnostic message.
+ *
+ * @param range The lower and upper range bounds.
+ * @returns A compact representation using `Infinity` for unbounded metadata values.
+ */
+function formatRange(range: [number | undefined, number | undefined]): string {
+    const min = range[0] === undefined || range[0] === -Infinity ? "-Infinity" : String(range[0]);
+    const max = range[1] === undefined || range[1] === Infinity ? "Infinity" : String(range[1]);
+    return `[${min}, ${max}]`;
+}

@@ -9,5 +9,6 @@ vsc-extension-quickstart.md
 **/.eslintrc.json
 **/*.map
 **/*.ts
+scripts/test-vsix.cjs
 *.7z
 *.tgz

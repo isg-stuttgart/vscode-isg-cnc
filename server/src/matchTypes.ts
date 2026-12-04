@@ -20,6 +20,8 @@ export enum MatchType {
     globalCycleCallName = "globalCycleCallName",
     cycleParameter = "cycleParameter",
     cycleParameterAssignment = "cycleParameterAssignment",
+    cycleParameterValue = "cycleParameterValue",
+    cycleCallIncomplete = "cycleCallIncomplete",
     cycleParamList = "cycleParamList",
 
     // other
@@ -35,6 +37,9 @@ export enum MatchType {
     blockNumberLabel = "blockNumberLabel",
     varDeclaration = "varDeclaration",
     variable = "variable",
+    variableAssignment = "variableAssignment",
+    variableAssignmentValue = "variableAssignmentValue",
+    variableType = "variableType",
     lineComment = "lineComment",
     blockComment = "blockComment"
 };

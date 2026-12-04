@@ -1,0 +1,416 @@
+import * as assert from "assert";
+import * as fs from "fs";
+import * as path from "path";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { DiagnosticSeverity } from "vscode-languageserver";
+import * as vscode from "vscode";
+import {
+    configureCycleDiagnostics,
+    getCycleDiagnostics,
+    getWatchedCycleDiagnosticsPath
+} from "../../../../server/src/diagnostics";
+import { getVariableStateAt, VariableDataType } from "../../../../server/src/variableTracking";
+import { getParseResults } from "../../../../server/src/parsingResults";
+import { findMatchesWithinPrgTree } from "../../../../server/src/parserSearching";
+import { MatchType } from "../../../../server/src/matchTypes";
+
+suite("Cycle parameter diagnostics", () => {
+    test("parser exposes cycle parameter values as matches", () => {
+        const parseResults = getParseResults(
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=-1 @P64=V.L.Axis]"
+        );
+        const values = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.cycleParameterValue]
+        );
+
+        assert.deepStrictEqual(values.map(value => value.text), ["-1", "V.L.Axis"]);
+        assert.deepStrictEqual(
+            values.map(value => ({
+                start: value.location.start.offset,
+                end: value.location.end.offset
+            })),
+            [{ start: 36, end: 38 }, { start: 44, end: 52 }]
+        );
+    });
+
+    test("parser exposes variable assignments and declaration values as matches", () => {
+        const parseResults = getParseResults(
+            "#VAR\nV.L.X : REAL = 5\n#ENDVAR\nV.L.X = 0"
+        );
+        const declarations = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.varDeclaration]
+        );
+        const assignments = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableAssignment]
+        );
+        const values = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableAssignmentValue]
+        );
+        const types = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableType]
+        );
+
+        assert.strictEqual(declarations[0].name, "V.L.X");
+        assert.strictEqual(assignments[0].name, "V.L.X");
+        assert.deepStrictEqual(values.map(value => value.text.trim()), ["5", "0"]);
+        assert.deepStrictEqual(types.map(type => type.text), ["REAL"]);
+    });
+
+    test("accepts valid literal and variable values", () => {
+        assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=1 @P64=0]"), []);
+        assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"), []);
+    });
+
+    test("uses cycle metadata configured by file path", () => {
+        const customCycles = JSON.parse(`[
+            {
+                "Name": "CustomCycle",
+                "DescriptionDictionary": {
+                    "en-US": "Custom cycle",
+                    "de-DE": "Benutzerdefinierter Zyklus"
+                },
+                "License": "None",
+                "SubCycles": [],
+                "Version": "1",
+                "ParameterList": [{
+                    "Name": "P7",
+                    "DescriptionDictionary": {
+                        "en-US": "Custom parameter",
+                        "de-DE": "Benutzerdefinierter Parameter"
+                    },
+                    "DependencyList": [],
+                    "RequirementDictionary": {
+                        "Min": "2",
+                        "Max": "4",
+                        "Required": "true",
+                        "NotZero": "false",
+                        "Type": "integer",
+                        "ValueRestriction": []
+                    }
+                }]
+            }
+        ]`);
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-custom.json");
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(customCycles), "utf8");
+            configureCycleDiagnostics(metadataPath, null);
+            const valid = getDiagnostics("L CYCLE [NAME=CustomCycle @P7=3]");
+            const invalid = getDiagnostics("L CYCLE [NAME=CustomCycle @P7=5]");
+            assert.deepStrictEqual(valid, []);
+            assert.ok(invalid.some(item => item.code === "cycle-parameter-value"));
+        } finally {
+            configureCycleDiagnostics("", null);
+            fs.rmSync(metadataPath, { force: true });
+        }
+    });
+
+    test("tracks declared variable data type as enum", () => {
+        const text = "#VAR\nV.L.NAME : STRING[20] = \"value\"\n#ENDVAR\nXV.L.NAME";
+        const state = getVariableStateAt(
+            getParseResults(text),
+            "V.L.NAME",
+            { line: 3, character: 2 }
+        );
+
+        assert.strictEqual(state.values[0].declaredType, VariableDataType.string);
+        assert.strictEqual(state.values[0].declaredStringLength, 20);
+    });
+
+    test("rejects invalid custom cycle metadata without replacing active metadata", () => {
+        const bundledDiagnostic = getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=0]");
+        const invalidCycles = JSON.parse(`[
+            {
+                "Name": "BrokenCycle",
+                "ParameterList": [{
+                    "Name": "P1",
+                    "RequirementDictionary": {}
+                }]
+            }
+        ]`);
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-invalid.json");
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(invalidCycles), "utf8");
+            assert.throws(() => configureCycleDiagnostics(metadataPath, null), /Type is missing/);
+        } finally {
+            fs.rmSync(metadataPath, { force: true });
+        }
+        assert.deepStrictEqual(
+            getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=0]"),
+            bundledDiagnostic
+        );
+    });
+
+    test("reloads changed cycle metadata through its file watcher", async () => {
+        const metadataPath = path.join(process.cwd(), "cycleDiagnostics-watch.json");
+        const firstMetadata = createTestCycle("WatchedCycle", 6);
+        const secondMetadata = createTestCycle("WatchedCycle", 4);
+        let reloadCount = 0;
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(firstMetadata), "utf8");
+            configureCycleDiagnostics(metadataPath, null, () => reloadCount++);
+            assert.strictEqual(getWatchedCycleDiagnosticsPath(), metadataPath);
+            assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=WatchedCycle @P7=5]"), []);
+
+            fs.writeFileSync(metadataPath, JSON.stringify(secondMetadata), "utf8");
+            await waitForCondition(() => reloadCount > 0);
+
+            assert.ok(getDiagnostics("L CYCLE [NAME=WatchedCycle @P7=5]")
+                .some(item => item.code === "cycle-parameter-value"));
+        } finally {
+            configureCycleDiagnostics("", null);
+            fs.rmSync(metadataPath, { force: true });
+        }
+    });
+
+    test("marks the complete call when a required parameter is missing", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1 @P64=0]";
+        const diagnostics = getDiagnostics(text);
+
+        assert.strictEqual(diagnostics.length, 1);
+        assert.strictEqual(diagnostics[0].code, "cycle-missing-required-parameter");
+        assert.strictEqual(diagnostics[0].range.start.character, 0);
+        assert.strictEqual(diagnostics[0].range.end.character, text.length);
+        assert.strictEqual(typeof diagnostics[0].message, "string");
+        assert.ok((diagnostics[0].message as string).includes("@P2"));
+    });
+
+    test("recovers cycle calls without a closing bracket", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=0\nG1 X0";
+        const diagnostics = getDiagnostics(text);
+
+        assert.ok(diagnostics.some(item => item.code === "cycle-missing-closing-bracket"));
+        assert.ok(diagnostics.some(item => item.code === "cycle-parameter-value"));
+    });
+
+    test("recovers multiline cycle calls without a closing bracket", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1.ecy \\\n  @P2=0";
+        const diagnostics = getDiagnostics(text);
+
+        assert.ok(diagnostics.some(item => item.code === "cycle-missing-closing-bracket"));
+        assert.ok(diagnostics.some(item => item.code === "cycle-parameter-value"));
+    });
+
+    test("marks only an unknown parameter", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1 @P2=1 @P999=5]";
+        const [diagnostic] = getDiagnostics(text);
+
+        assert.strictEqual(diagnostic.code, "cycle-unknown-parameter");
+        assert.strictEqual(diagnostic.range.start.character, text.indexOf("@P999"));
+        assert.strictEqual(diagnostic.range.end.character, text.indexOf("@P999") + "@P999".length);
+    });
+
+    test("marks only an invalid parameter value", () => {
+        const invalidValues = [
+            { value: "-1", code: "cycle-parameter-value" },
+            { value: "0", code: "cycle-parameter-value" }
+        ];
+
+        for (const invalid of invalidValues) {
+            const text = `L CYCLE [NAME=SysCalibBacklash1 @P2=${invalid.value}]`;
+            const diagnostics = getDiagnostics(text);
+            const diagnostic = diagnostics.find(item => item.code === invalid.code);
+            assert.ok(diagnostic);
+            assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Error);
+            assert.strictEqual(diagnostic.range.start.character, text.indexOf(invalid.value));
+            assert.strictEqual(diagnostic.range.end.character, text.indexOf(invalid.value) + invalid.value.length);
+        }
+    });
+
+    test("uses declarations and sequential assignments as cycle parameter values", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter = 5",
+            "#ENDVAR",
+            "V.L.Diameter = 0",
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"
+        ].join("\n");
+        const diagnostic = getDiagnostics(text).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(diagnostic);
+        assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Error);
+        assert.strictEqual(diagnostic.message, "The value 0 is not allowed for @P2.");
+    });
+
+    test("uses warnings when control flow makes a variable value uncertain", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter = 5",
+            "#ENDVAR",
+            "$IF TRUE",
+            "V.L.Diameter = 0",
+            "$ENDIF",
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=V.L.Diameter]"
+        ].join("\n");
+        const diagnostic = getDiagnostics(text).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(diagnostic);
+        assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Warning);
+        assert.ok((diagnostic.message as string).includes("control flow"));
+    });
+
+    test("uses discrete restrictions and secondary ranges", () => {
+        assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysMeasWcs1 @P7=5]")
+            .filter(item => item.code === "cycle-parameter-value"), []);
+        assert.deepStrictEqual(getDiagnostics("L CYCLE [NAME=SysMeasWcs1 @P7=53]")
+            .filter(item => item.code === "cycle-parameter-value"), []);
+
+        const diagnostics = getDiagnostics("L CYCLE [NAME=SysMeasWcs1 @P7=10]")
+            .filter(item => item.code === "cycle-parameter-value");
+        assert.strictEqual(diagnostics.length, 1);
+    });
+
+    test("reports missing values and values with the wrong literal type", () => {
+        const missing = getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=]");
+        assert.ok(missing.some(item => item.code === "cycle-missing-parameter-value"));
+
+        const wrongType = getDiagnostics("L CYCLE [NAME=SysCalibBacklash1 @P2=\"12\"]");
+        assert.ok(wrongType.some(item => item.code === "cycle-parameter-value"));
+    });
+
+    test("uses exact value ranges for multiline cycle calls", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1.ecy \\\n  @P2 = -1]";
+        const diagnostic = getDiagnostics(text).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(diagnostic);
+        assert.deepStrictEqual(diagnostic.range.start, { line: 1, character: 8 });
+        assert.deepStrictEqual(diagnostic.range.end, { line: 1, character: 10 });
+    });
+
+    test("publishes diagnostics to VS Code", async () => {
+        const document = await vscode.workspace.openTextDocument({
+            language: "isg-cnc",
+            content: "L CYCLE [NAME=SysCalibBacklash1 @P2=-1]"
+        });
+        await vscode.window.showTextDocument(document);
+
+        const diagnostics = await waitForDiagnostics(document.uri);
+        assert.ok(diagnostics.some(item => item.source === "isg-cnc"
+            && item.range.start.character === document.getText().indexOf("-1")));
+
+        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    });
+
+    test("publishes diagnostics from cycles.json configured by VS Code path", async () => {
+        const customCycles = JSON.parse(`[
+            {
+                "Name": "ConfiguredCycle",
+                "DescriptionDictionary": {
+                    "en-US": "Configured cycle",
+                    "de-DE": "Konfigurierter Zyklus"
+                },
+                "License": "None",
+                "SubCycles": [],
+                "Version": "1",
+                "ParameterList": [{
+                    "Name": "P1",
+                    "DescriptionDictionary": {
+                        "en-US": "Configured parameter",
+                        "de-DE": "Konfigurierter Parameter"
+                    },
+                    "DependencyList": [],
+                    "RequirementDictionary": {
+                        "Min": "1",
+                        "Max": "2",
+                        "Required": "true",
+                        "NotZero": "false",
+                        "Type": "integer",
+                        "ValueRestriction": []
+                    }
+                }]
+            }
+        ]`);
+        const configuration = vscode.workspace.getConfiguration("isg-cnc");
+        const workspacePath = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const fileName = "cycleDiagnostics-custom.json";
+        const metadataPath = path.join(workspacePath, fileName);
+        try {
+            fs.writeFileSync(metadataPath, JSON.stringify(customCycles), "utf8");
+            await configuration.update(
+                "cycleDiagnosticsPath",
+                fileName,
+                vscode.ConfigurationTarget.Workspace
+            );
+            const document = await vscode.workspace.openTextDocument({
+                language: "isg-cnc",
+                content: "L CYCLE [NAME=ConfiguredCycle.ecy @P1=3]"
+            });
+            await vscode.window.showTextDocument(document);
+
+            const diagnostics = await waitForDiagnostics(document.uri);
+            assert.ok(diagnostics.some(item =>
+                item.source === "isg-cnc"
+                && item.range.start.character === document.getText().indexOf("3")
+            ));
+        } finally {
+            await configuration.update(
+                "cycleDiagnosticsPath",
+                undefined,
+                vscode.ConfigurationTarget.Workspace
+            );
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            fs.rmSync(metadataPath, { force: true });
+        }
+    });
+});
+
+function getDiagnostics(text: string) {
+    return getCycleDiagnostics(TextDocument.create("file:///test.nc", "isg-cnc", 1, text));
+}
+
+function createTestCycle(name: string, maximum: number): unknown[] {
+    return JSON.parse(`[
+        {
+            "Name": "${name}",
+            "DescriptionDictionary": {
+                "en-US": "Test cycle",
+                "de-DE": "Testzyklus"
+            },
+            "License": "None",
+            "SubCycles": [],
+            "Version": "1",
+            "ParameterList": [{
+                "Name": "P7",
+                "DescriptionDictionary": {
+                    "en-US": "Test parameter",
+                    "de-DE": "Testparameter"
+                },
+                "DependencyList": [],
+                "RequirementDictionary": {
+                    "Min": "1",
+                    "Max": "${maximum}",
+                    "Required": "true",
+                    "NotZero": "false",
+                    "Type": "integer",
+                    "ValueRestriction": []
+                }
+            }]
+        }
+    ]`);
+}
+
+async function waitForCondition(condition: () => boolean): Promise<void> {
+    const timeout = Date.now() + 3000;
+    while (!condition()) {
+        if (Date.now() > timeout) {
+            throw new Error("Timed out waiting for file watcher callback.");
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+}
+
+async function waitForDiagnostics(uri: vscode.Uri): Promise<readonly vscode.Diagnostic[]> {
+    const timeout = Date.now() + 3000;
+    while (Date.now() < timeout) {
+        const diagnostics = vscode.languages.getDiagnostics(uri);
+        if (diagnostics.length > 0) {
+            return diagnostics;
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return vscode.languages.getDiagnostics(uri);
+}
