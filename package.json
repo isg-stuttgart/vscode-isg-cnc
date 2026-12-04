@@ -549,7 +549,7 @@
         "ts-pegjs": "^4.2.3",
         "tsx": "^4.21.0",
         "typedoc": "^0.28.20",
-        "typescript": "~6.0.3",
+        "typescript": "~7.0.2",
         "vscode-languageserver-types": "^3.17.5"
     },
     "dependencies": {
