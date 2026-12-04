@@ -12,6 +12,18 @@ Types of changes:
 - Removed for now removed features.
 - Fixed for any bug fixes.
 - Security in case of vulnerabilities.
+  
+## [Unreleased]
+
+### Added
+
+- added Browser Version of Extension and Independently packaged language server (https://github.com/isg-stuttgart/vscode-isg-cnc/pull/214)
+- Extract formatter in languageserver
+- Allow building language server as npm package tarball file
+
+### Fixed
+
+- reduced Depenabot checks on one time per month and bundle minor updates in one pull request
 
 ## [V1.5.0]
 
