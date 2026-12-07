@@ -1,6 +1,6 @@
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { isMatch, Match, Position } from "./parserClasses";
-import { findPreciseMatchOfTypes } from "./parserSearching";
+import { findMatchesWithinPrgTree, findPreciseMatchOfTypes } from "./parserSearching";
 import { ParseResults, getParseResults } from "./parsingResults";
 import { Hover, Range } from "vscode-languageserver";
 import { getCycles, getISGCycleByName } from "../extension-resources-output/src/cycles";
@@ -8,13 +8,19 @@ import path = require("path");
 import { getDefinition } from "./getDefinitionAndReferences";
 import { getDocByUri } from "./fileSystem";
 import { getLocale, Locale } from "./config";
-import { getSurroundingVar, replaceLinksWithCommandUris } from "./stringSearching";
+import { getSurroundingSymbol, getSurroundingVar, replaceLinksWithCommandUris } from "./stringSearching";
 import { MatchType } from "./matchTypes";
 import rawJsonData from '../extension-resources-output/output_generated/genericMerged.json';
 import rawCycleData from '../extension-resources-output/output_generated/genericCycles.json';
 import { JsonEntry } from "../extension-resources-output/src/JsonEntry";
 import { getCommandUriToOpenDocu } from "./helper";
-import { getVariableStateAt } from "./variableTracking";
+import {
+    findSymbolMatchAtPosition,
+    getSymbolStateAt,
+    getSymbolStateAtMatch,
+    getVariableStateAt
+} from "./variableTracking";
+import { ArithmeticCertainty, evaluateArithmeticExpression } from "./arithmeticExpressions";
 const jsonEntries: JsonEntry[] = JsonEntry.parseJsonList([...rawJsonData, ...rawCycleData] as any[]);
 /**
  * Returns the hover information for the given position in the document.
@@ -28,6 +34,16 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     // supported types are cycle call, cycle parameter, subprogram call, GOTO, variable
     const parseResults: ParseResults = getParseResults(textDocument.getText());
     const ast = parseResults.results.fileTree;
+    const surroundingPParameter = getSurroundingSymbol(textDocument.getText(), position);
+    if (surroundingPParameter?.startsWith("P")) {
+        return getPParameterHover(
+            surroundingPParameter,
+            position,
+            textDocument,
+            parseResults
+        );
+    }
+    const surroundingVar = getSurroundingVar(textDocument.getText(), position);
     const match = findPreciseMatchOfTypes(ast, position, [
         MatchType.localPrgDefinitionName,
         MatchType.mainPrgName,
@@ -40,20 +56,44 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
         MatchType.label,
         MatchType.blockNumberLabel,
         MatchType.variable,
-        MatchType.varDeclaration
+        MatchType.varDeclaration,
+        MatchType.programParameter
     ]);
 
     // cycle call of known isg cycle -> we can provide hover information via json file
-    if (match?.type === MatchType.globalCycleCall && match.name && getISGCycleByName(match.name)) {
+    if (!surroundingVar
+        && match?.type === MatchType.globalCycleCall
+        && match.name
+        && getISGCycleByName(match.name)) {
         return getHoverForISGCycleCall(position, match, textDocument);
     }
-    if (!match) {
+    if (!match && !surroundingVar) {
         // try to get static pattern based hover information from json entries
         return getStaticPatternBasedHoverInformation(position, textDocument);
     }
+    const effectiveMatch = match ?? {
+        type: MatchType.variable,
+        content: null,
+        location: {
+            start: {
+                offset: textDocument.offsetAt(position),
+                line: position.line + 1,
+                column: position.character + 1
+            },
+            end: {
+                offset: textDocument.offsetAt(position),
+                line: position.line + 1,
+                column: position.character + 1
+            }
+        },
+        text: surroundingVar!,
+        name: surroundingVar
+    } as Match;
     // basic hover content containing the name and what hover type it is
-    const callType = getHoverTypeString(match);
-    const name = [MatchType.blockNumberLabel, MatchType.gotoBlocknumber].includes(match.type) ? "N" + match.name : match.name;
+    const callType = getHoverTypeString(effectiveMatch);
+    const name = [MatchType.blockNumberLabel, MatchType.gotoBlocknumber].includes(effectiveMatch.type)
+        ? "N" + effectiveMatch.name
+        : effectiveMatch.name;
     const baseHeader = `**${name}** ${callType}\n\n`;
     let hoverContent = baseHeader;
     let commentOffset = -1;
@@ -61,23 +101,13 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     let defTree = ast;
 
     // if it is a variable, show the variable declaration plus the variable documentation
-    const surroundingVar = getSurroundingVar(textDocument.getText(), position);
     if (surroundingVar) {
-        const variableState = getVariableStateAt(parseResults, surroundingVar, position);
-        if (variableState.certainty === "certain" && variableState.values[0]) {
-            hoverContent += getLocale() === Locale.de
-                ? `**Aktueller Wert:** \`${variableState.values[0].text}\`\n\n`
-                : `**Current value:** \`${variableState.values[0].text}\`\n\n`;
-        } else if (variableState.certainty === "possible" && variableState.values.length > 0) {
-            const values = variableState.values.map(value => `\`${value.text}\``).join(", ");
-            hoverContent += getLocale() === Locale.de
-                ? `**Mögliche Werte:** ${values}${variableState.hasUnknownPath ? " oder Laufzeitwert" : ""}\n\n`
-                : `**Possible values:** ${values}${variableState.hasUnknownPath ? " or runtime value" : ""}\n\n`;
-        } else {
-            hoverContent += getLocale() === Locale.de
-                ? "**Wert:** zur Laufzeit bestimmt\n\n"
-                : "**Value:** determined at runtime\n\n";
-        }
+        const symbolMatch = findPreciseMatchOfTypes(ast, position, [MatchType.variable])
+            ?? findSymbolMatchAtPosition(ast, position);
+        const variableState = symbolMatch
+            ? getSymbolStateAtMatch(parseResults, symbolMatch)
+            : getVariableStateAt(parseResults, surroundingVar, position);
+        hoverContent += formatTrackedSymbolValue(variableState) + "\n\n";
         const varDefResults = getDefinitionResultsForHover(position, textDocument, rootPaths, openDocs, parseResults);
         if (!varDefResults) { return null; }
         // look 1. for a docComment before the variable declaration
@@ -98,17 +128,17 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     }
 
     // for localSubPrg, mainPrgs which are not at file beginning, label and blockNumberlabel just look before the match for a prgDoc
-    if ([MatchType.mainPrgName, MatchType.localPrgDefinitionName, MatchType.label, MatchType.blockNumberLabel].includes(match.type)) {
-        let startPos = new Position(match.location.start.line - 1, match.location.start.column - 1);
+    if ([MatchType.mainPrgName, MatchType.localPrgDefinitionName, MatchType.label, MatchType.blockNumberLabel].includes(effectiveMatch.type)) {
+        let startPos = new Position(effectiveMatch.location.start.line - 1, effectiveMatch.location.start.column - 1);
         // if hovered a mainPrgName or a localPrgDefinitionName, uste the start of the respective program/subprogram instead of the name
-        if (match.type === MatchType.mainPrgName || match.type === MatchType.localPrgDefinitionName) {
+        if (effectiveMatch.type === MatchType.mainPrgName || effectiveMatch.type === MatchType.localPrgDefinitionName) {
             const prgMatch = findPreciseMatchOfTypes(ast, startPos, [MatchType.mainPrg, MatchType.localSubPrg]);
             if (prgMatch) {
                 startPos = new Position(prgMatch.location.start.line - 1, prgMatch.location.start.column - 1);
             }
         }
         // if it is a main program and at file start, start at the beginning of the file and find the first position which is not a whitespace
-        if (match.type === MatchType.mainPrgName && parseResults.results.mainPrgLoc?.start.line === 1) {
+        if (effectiveMatch.type === MatchType.mainPrgName && parseResults.results.mainPrgLoc?.start.line === 1) {
             commentOffset = findFirstNonWhitespaceOffsetAfter(defDocument, new Position(0, 0));
         } else {
             commentOffset = findFirstNonWhitespaceOffsetBefore(defDocument, startPos);
@@ -116,7 +146,7 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     }
     // for any prg/cycle call, label and blockNumberLabel we have to locally search for the definition and find the offset before it
     else if ([MatchType.localPrgCall, MatchType.localCycleCall, MatchType.globalCycleCall, MatchType.globalPrgCall,
-    MatchType.gotoBlocknumber, MatchType.gotoLabel].includes(match.type)) {
+    MatchType.gotoBlocknumber, MatchType.gotoLabel].includes(effectiveMatch.type)) {
         const definitionResults = getDefinitionResultsForHover(position, textDocument, rootPaths, openDocs, parseResults);
         if (!definitionResults) { return null; }
         defDocument = definitionResults.defDoc;
@@ -124,7 +154,7 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
         const startPos = definitionResults.defFileRange.range.start;
 
         // if the definition is a main program and at file start, start at the beginning of the file and find the first position which is not a whitespace (including newline/tab characters)
-        if ([MatchType.globalCycleCall, MatchType.globalPrgCall].includes(match.type)
+        if ([MatchType.globalCycleCall, MatchType.globalPrgCall].includes(effectiveMatch.type)
             && definitionResults.defParseResults.results.mainPrgLoc?.start.line === 1) {
             commentOffset = findFirstNonWhitespaceOffsetAfter(defDocument, new Position(0, 0));
         } else {
@@ -153,12 +183,12 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
         },
         range: {
             start: {
-                line: match.location.start.line - 1,
-                character: match.location.start.column - 1
+                line: effectiveMatch.location.start.line - 1,
+                character: effectiveMatch.location.start.column - 1
             },
             end: {
-                line: match.location.end.line - 1,
-                character: match.location.end.column - 1
+                line: effectiveMatch.location.end.line - 1,
+                character: effectiveMatch.location.end.column - 1
             }
         }
     };
@@ -252,8 +282,16 @@ function getHoverForISGCycleCall(position: Position, cycleMatch: Match, textDocu
     // else if on cycle parameter, show parameter documentation
     else if (cycleSubMatch.type === MatchType.cycleParameter) {
         const parameter = cycle.parameterList.find(p => p.name === cycleSubMatch.name);
+        const assignmentHover = parameter
+            ? getCycleParameterValueHover(
+                cycleMatch,
+                cycleSubMatch,
+                getParseResults(textDocument.getText())
+            )
+            : "";
         return parameter ? {
-            contents: parameter.getMarkupDocumentation(getLocale(), getCommandUriToOpenDocu),
+            contents: parameter.getMarkupDocumentation(getLocale(), getCommandUriToOpenDocu)
+                + assignmentHover,
             range: {
                 start: {
                     line: cycleSubMatch.location.start.line - 1,
@@ -269,6 +307,135 @@ function getHoverForISGCycleCall(position: Position, cycleMatch: Match, textDocu
 
     // no hover information found
     return null;
+}
+
+/**
+ * Builds additional hover markdown for the assignment belonging to a cycle parameter.
+ *
+ * @param cycleMatch The complete parsed cycle call.
+ * @param parameterMatch The parameter-name match currently under the cursor.
+ * @param parseResults The parsed document used for expression and symbol resolution.
+ * @returns A localized markdown section, or an empty string when no value is available.
+ */
+function getCycleParameterValueHover(
+    cycleMatch: Match,
+    parameterMatch: Match,
+    parseResults: ParseResults
+): string {
+    const assignment = findMatchesWithinPrgTree(
+        cycleMatch.content,
+        [MatchType.cycleParameterAssignment]
+    ).find(candidate =>
+        candidate.location.start.offset <= parameterMatch.location.start.offset
+        && candidate.location.end.offset >= parameterMatch.location.end.offset
+    );
+    const valueMatch = assignment
+        ? findMatchesWithinPrgTree(assignment.content, [MatchType.cycleParameterValue])[0]
+        : undefined;
+    if (!valueMatch || !valueMatch.text.trim()) {
+        return "";
+    }
+
+    const sourceValue = valueMatch.text.trim();
+    const expression = findMatchesWithinPrgTree(
+        valueMatch.content,
+        [MatchType.arithmeticExpression]
+    )[0];
+    if (!expression) {
+        return formatAssignedValue(sourceValue, ArithmeticCertainty.certain);
+    }
+
+    const result = evaluateArithmeticExpression(
+        expression.content,
+        symbolName => {
+            const state = getSymbolStateAt(
+                parseResults,
+                symbolName,
+                new Position(expression.location.start.line - 1, expression.location.start.column - 1)
+            );
+            return state.values.length > 0 && !state.hasUnknownPath
+                ? {
+                    values: state.values.map(value =>
+                        /^".*"$/.test(value.text) ? value.text : Number(value.text)
+                    ),
+                    certainty: state.certainty
+                }
+                : null;
+        }
+    );
+    if (result.certainty === ArithmeticCertainty.unknown || result.values.length === 0) {
+        return formatAssignedValue(sourceValue, ArithmeticCertainty.unknown);
+    }
+    const evaluatedValue = result.values.map(String).join(", ");
+    return formatAssignedValue(evaluatedValue, result.certainty);
+}
+
+/**
+ * Formats the assigned value section shown below cycle parameter documentation.
+ */
+function formatAssignedValue(value: string, certainty: ArithmeticCertainty): string {
+    const isGerman = getLocale() === Locale.de;
+    const label = certainty === ArithmeticCertainty.possible
+        ? (isGerman ? "Mögliche zugewiesene Werte" : "Possible assigned values")
+        : certainty === ArithmeticCertainty.unknown
+            ? (isGerman ? "Zugewiesener Ausdruck" : "Assigned expression")
+            : (isGerman ? "Zugewiesener Wert" : "Assigned value");
+    return `\n\n---\n**${label}:** \`${value}\``;
+}
+
+/**
+ * Formats a tracked variable or P-parameter state for hover markdown.
+ *
+ * @param state The tracked symbol state at the hovered position.
+ * @returns Localized markdown describing the current or possible values.
+ */
+function formatTrackedSymbolValue(state: ReturnType<typeof getSymbolStateAt>): string {
+    if (state.certainty === ArithmeticCertainty.certain && state.values[0]) {
+        return getLocale() === Locale.de
+            ? `**Aktueller Wert:** \`${state.values[0].text}\``
+            : `**Current value:** \`${state.values[0].text}\``;
+    }
+
+    if (state.certainty === ArithmeticCertainty.possible && state.values.length > 0) {
+        const values = state.values.map(value => `\`${value.text}\``).join(", ");
+        return getLocale() === Locale.de
+            ? `**Mögliche Werte:** ${values}${state.hasUnknownPath ? " oder Laufzeitwert" : ""}`
+            : `**Possible values:** ${values}${state.hasUnknownPath ? " or runtime value" : ""}`;
+    }
+    return getLocale() === Locale.de
+        ? "**Wert:** zur Laufzeit bestimmt"
+        : "**Value:** determined at runtime";
+}
+
+/**
+ * Creates hover information for a tracked P-parameter at a source position.
+ *
+ * @param parameterName The surrounding P-parameter name.
+ * @param position The zero-based hover position.
+ * @param textDocument The document containing the symbol.
+ * @param parseResults The parsed document used for value tracking.
+ * @returns Hover information containing the current or possible P-parameter value.
+ */
+function getPParameterHover(
+    parameterName: string,
+    position: Position,
+    textDocument: TextDocument,
+    parseResults: ParseResults
+): Hover {
+    const lineText = textDocument.getText().split(/\r\n|\r|\n/)[position.line] ?? "";
+    const start = lineText.indexOf(parameterName);
+    return {
+        contents: {
+            kind: "markdown",
+            value: `**${parameterName}** (P-Parameter)\n\n${formatTrackedSymbolValue(
+                getSymbolStateAt(parseResults, parameterName, position)
+            )}`
+        },
+        range: {
+            start: { line: position.line, character: start },
+            end: { line: position.line, character: start + parameterName.length }
+        }
+    };
 }
 
 /**

@@ -6,7 +6,7 @@
 V.L.Diameter = 25
 V.L.UncertainDiameter = 25
 #ENDVAR
-
+V.L.UncertainDiameter = V.L.UncertainDiameter + V.L.UncertainDiameter
 ; Valid tracked initial value: no diagnostic
 L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter @P64=1]
 
@@ -17,6 +17,18 @@ L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter]
 ; A later sequential assignment replaces the old value again: no diagnostic
 V.L.Diameter = 30
 L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter]
+
+; Arithmetic expressions are evaluated before cycle range checks: 0 + 25 is valid
+V.L.Diameter = 0
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter+25]
+
+; P-parameters are tracked without a #VAR declaration and can be used in expressions
+P10 = 20
+P11 = P10 * 2 * 2 + 1
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=P11+5]
+
+; Invalid function domain outside a cycle
+P12 = SQRT[0]
 
 ; Conditional assignment is ambiguous: 0 is marked as a possible-value warning
 $IF V.L.Diameter > 20

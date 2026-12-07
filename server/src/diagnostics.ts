@@ -12,7 +12,9 @@ import { rangeOfMatch } from "./helper";
 import * as fs from "fs";
 import { fileURLToPath } from "node:url";
 import { createFileWatcher, FileWatcher } from "./fileWatcher";
-import { getVariableStateAt } from "./variableTracking";
+import { getSymbolStateAt } from "./variableTracking";
+import { ArithmeticCertainty, evaluateArithmeticExpression } from "./arithmeticExpressions";
+import { getArithmeticExpressionErrorMessage } from "./arithmeticExpressionErrors";
 
 const source = "isg-cnc";
 const numericValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -189,7 +191,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                 continue;
             }
 
-            const valueResult = validateValue(parameter, valueMatch, getParseResults(document.getText()));
+            const valueResult = validateParameterValue(parameter, valueMatch, getParseResults(document.getText()));
             if (valueResult) {
                 // The parser supplies the exact value range, including for multiline assignments.
                 diagnostics.push({
@@ -203,6 +205,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
         }
     }
 
+    diagnostics.push(...getArithmeticDiagnostics(parseResults, cycleCalls, document));
     return diagnostics;
 }
 
@@ -212,8 +215,8 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
  * Dynamic parser matches, such as variables, are accepted because their runtime values are unknown.
  *
  * @param parameter The documented cycle parameter.
- * @param restriction The explicit allowed-value list from `cycles.json`.
  * @param valueMatch The parser match representing the assigned value.
+ * @param parseResults The parsed document used to resolve V-variables and P-parameters.
  * @returns A localized validation error, or `null` when the value is valid or cannot be evaluated statically.
  */
 interface ParameterValueDiagnostic {
@@ -221,39 +224,170 @@ interface ParameterValueDiagnostic {
     message: string;
 }
 
-function validateValue(
+/**
+ * Validates one cycle parameter assignment against its documented metadata.
+ *
+ * Arithmetic expressions are evaluated first by resolving their V-variable and P-parameter
+ * references at the expression position. A certain invalid result becomes an error, while a
+ * control-flow-dependent invalid result becomes a warning. Unknown runtime values are ignored.
+ *
+ * @param parameter The documented cycle parameter.
+ * @param valueMatch The parser match containing the assigned value.
+ * @param parseResults The parsed document used for sequential symbol resolution.
+ * @returns A diagnostic with severity and localized message, or `null` for a valid/unknown value.
+ */
+function validateParameterValue(
     parameter: Parameter,
     valueMatch: Match,
     parseResults: ReturnType<typeof getParseResults>
 ): ParameterValueDiagnostic | null {
-    const variableMatches = findMatchesWithinPrgTree(valueMatch.content, [MatchType.variable]);
-    if (variableMatches.length > 0) {
-        const variable = variableMatches[0];
-        const state = getVariableStateAt(
-            parseResults,
-            variable.name ?? variable.text,
-            { line: variable.location.start.line - 1, character: variable.location.start.column - 1 }
+    const expression = findMatchesWithinPrgTree(
+        valueMatch.content,
+        [MatchType.arithmeticExpression]
+    )[0];
+    if (expression) {
+        // Resolve each reference at the expression's source position, not at document end.
+        const result = evaluateArithmeticExpression(
+            expression.content,
+            symbolName => {
+                const state = getSymbolStateAt(
+                    parseResults,
+                    symbolName,
+                    valuePosition(expression)
+                );
+                return state.values.length > 0 && !state.hasUnknownPath
+                    ? {
+                        values: state.values.map(value =>
+                            quotedStringPattern(value.text) ? value.text : Number(value.text)
+                        ),
+                        certainty: state.certainty
+                    }
+                    : null;
+            }
         );
-        const errors = state.values
-            .map(value => validateLiteralValue(parameter, value.text))
-            .filter((message): message is string => message !== null);
-        if (state.certainty === "certain" && !state.hasUnknownPath && errors.length === 0) {
-            return null;
-        }
-        if (state.certainty === "certain" && errors[0]) {
-            return { severity: DiagnosticSeverity.Error, message: errors[0] };
-        }
-        if (errors.length > 0) {
+        if (result.issues.length > 0) {
+            // Domain errors on one possible branch are warnings; definite errors are errors.
             return {
-                severity: DiagnosticSeverity.Warning,
-                message: uncertainValueMessage(parameter.name, errors)
+                severity: result.certainty === ArithmeticCertainty.possible
+                    ? DiagnosticSeverity.Warning
+                    : DiagnosticSeverity.Error,
+                message: formatArithmeticIssues(result.issues)
             };
         }
-        return null;
+        if (result.certainty === ArithmeticCertainty.unknown || result.values.length === 0) {
+            return null;
+        }
+        // Validate every possible numeric outcome so one invalid path can still be reported.
+        const errors = result.values
+            .map(value => validateLiteralValue(parameter, String(value)))
+            .filter((message): message is string => message !== null);
+        if (errors.length === 0) {
+            return null;
+        }
+        return {
+            severity: result.certainty === ArithmeticCertainty.possible
+                ? DiagnosticSeverity.Warning
+                : DiagnosticSeverity.Error,
+            message: result.certainty === ArithmeticCertainty.possible
+                ? uncertainValueMessage(parameter.name, errors)
+                : errors[0]
+        };
     }
 
     const error = validateLiteralValue(parameter, valueMatch.text);
     return error ? { severity: DiagnosticSeverity.Error, message: error } : null;
+}
+
+/**
+ * Reports arithmetic domain errors for expressions outside cycle parameter assignments.
+ *
+ * Expressions inside cycle calls are intentionally skipped because `validateValue` reports their
+ * issues on the cycle parameter value. Standalone assignments and other expression contexts are
+ * validated here exactly once.
+ *
+ * @param parseResults The parsed source document.
+ * @param cycleCalls All cycle call matches in the document.
+ * @param document The source document used to create diagnostic ranges.
+ * @returns Diagnostics for statically provable arithmetic domain errors.
+ */
+function getArithmeticDiagnostics(
+    parseResults: ReturnType<typeof getParseResults>,
+    cycleCalls: Match[],
+    document: TextDocument
+): Diagnostic[] {
+    const diagnostics: Diagnostic[] = [];
+    const expressions = findMatchesWithinPrgTree(
+        parseResults.results.fileTree,
+        [MatchType.arithmeticExpression]
+    );
+    for (const expression of expressions) {
+        // Cycle expressions are handled with parameter metadata and must not produce duplicate errors.
+        const insideCycle = cycleCalls.some(cycle =>
+            expression.location.start.offset >= cycle.location.start.offset
+            && expression.location.end.offset <= cycle.location.end.offset
+        );
+        if (insideCycle) {
+            continue;
+        }
+        // The reference resolver intentionally returns null for runtime-unknown symbol values.
+        const result = evaluateArithmeticExpression(
+            expression.content,
+            symbolName => {
+                const state = getSymbolStateAt(
+                    parseResults,
+                    symbolName,
+                    valuePosition(expression)
+                );
+                return state.values.length > 0 && !state.hasUnknownPath
+                    ? {
+                        values: state.values.map(value =>
+                            quotedStringPattern(value.text) ? value.text : Number(value.text)
+                        ),
+                        certainty: state.certainty
+                    }
+                    : null;
+            }
+        );
+        if (result.issues.length > 0) {
+            diagnostics.push({
+                severity: result.certainty === ArithmeticCertainty.possible
+                    ? DiagnosticSeverity.Warning
+                    : DiagnosticSeverity.Error,
+                range: rangeOfMatch(document, expression),
+                source,
+                code: "arithmetic-expression-domain",
+                message: formatArithmeticIssues(result.issues)
+            });
+        }
+
+    }
+    return diagnostics;
+}
+
+/**
+ * Localizes evaluator issue codes for the active extension locale.
+ *
+ * @param issues Stable issue descriptors produced by the evaluator.
+ * @returns The combined localized diagnostic message.
+ */
+function formatArithmeticIssues(issues: Array<{
+    code: Parameters<typeof getArithmeticExpressionErrorMessage>[0];
+    functionName?: string;
+    operator?: string;
+    expectedArguments?: number;
+}>): string {
+    return issues.map(issue => getArithmeticExpressionErrorMessage(
+        issue.code,
+        getLocale(),
+        issue
+    )).join(" ");
+}
+
+function valuePosition(match: Match): { line: number; character: number } {
+    return {
+        line: match.location.start.line - 1,
+        character: match.location.start.column - 1
+    };
 }
 
 /** Validates one literal value without considering control flow. */

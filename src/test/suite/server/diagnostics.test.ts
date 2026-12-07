@@ -10,6 +10,7 @@ import {
     getWatchedCycleDiagnosticsPath
 } from "../../../../server/src/diagnostics";
 import { getVariableStateAt, VariableDataType } from "../../../../server/src/variableTracking";
+import { Locale, updateSettings } from "../../../../server/src/config";
 import { getParseResults } from "../../../../server/src/parsingResults";
 import { findMatchesWithinPrgTree } from "../../../../server/src/parserSearching";
 import { MatchType } from "../../../../server/src/matchTypes";
@@ -106,6 +107,87 @@ suite("Cycle parameter diagnostics", () => {
         } finally {
             configureCycleDiagnostics("", null);
             fs.rmSync(metadataPath, { force: true });
+        }
+    });
+
+    test("evaluates variable expressions in cycle parameter values", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter : REAL = 0",
+            "#ENDVAR",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter+25]"
+        ].join("\n");
+
+        assert.deepStrictEqual(getDiagnostics(text), []);
+    });
+
+    test("tracks P parameters and expressions before cycle calls", () => {
+        const text = [
+            "N10 P10 = 10",
+            "N20 P11 = P10 * 2",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=P11+5]"
+        ].join("\n");
+
+        assert.deepStrictEqual(getDiagnostics(text), []);
+    });
+
+    test("uses arithmetic precedence and brackets", () => {
+        const expressions = [
+            "P1=1+2*3",
+            "P2=[1+2]*3",
+            "P3=2**3",
+            "P4=11 MOD 3",
+            "P5=1 & 3",
+            "P6=TRUE AND FALSE"
+        ].join("\n");
+        const parseResults = getParseResults(expressions);
+        const expressionsFound = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.arithmeticExpression]
+        );
+
+        assert.strictEqual(expressionsFound.length, 6);
+        assert.deepStrictEqual(getDiagnostics(expressions), []);
+    });
+
+    test("reports function domain errors inside and outside cycle calls", () => {
+        const expressionDiagnostic = getDiagnostics("P1=SQRT[0]")
+            .find(item => item.code === "arithmetic-expression-domain");
+        const cycleDiagnostic = getDiagnostics(
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=LN[0]]"
+        ).find(item => item.code === "cycle-parameter-value");
+
+        assert.ok(expressionDiagnostic);
+        assert.ok((expressionDiagnostic.message as string).includes("SQRT"));
+        assert.ok(cycleDiagnostic);
+        assert.ok((cycleDiagnostic.message as string).includes("LN"));
+    });
+
+    test("localizes arithmetic expression errors", () => {
+        const originalLocale = Locale.en;
+        try {
+            updateSettings({
+                "isg-cnc": {
+                    documentationPath: "",
+                    extensionForCycles: ".ecy",
+                    locale: "de-DE",
+                    cycleSnippetFormatting: "multi-line"
+                },
+                files: { associations: {} }
+            });
+            const diagnostic = getDiagnostics("P1=SQRT[0]")
+                .find(item => item.code === "arithmetic-expression-domain");
+            assert.ok((diagnostic?.message as string).includes("größer als 0"));
+        } finally {
+            updateSettings({
+                "isg-cnc": {
+                    documentationPath: "",
+                    extensionForCycles: ".ecy",
+                    locale: originalLocale,
+                    cycleSnippetFormatting: "multi-line"
+                },
+                files: { associations: {} }
+            });
         }
     });
 

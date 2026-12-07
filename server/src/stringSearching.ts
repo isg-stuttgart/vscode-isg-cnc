@@ -72,19 +72,39 @@ export function isWithinMatches(matches: Match[], pos: Position): boolean {
  * @returns the surrounding variable string or null if no variable is found at the given position 
  */
 export function getSurroundingVar(text: string, position: Position): string | null {
+    return getSurroundingSymbol(text, position);
+}
+
+/**
+ * Returns a V-variable or P-parameter containing the specified source position.
+ *
+ * @param text The complete document text.
+ * @param position The zero-based source position.
+ * @returns The surrounding symbol name, or `null` if the position is not on one.
+ */
+export function getSurroundingSymbol(text: string, position: Position): string | null {
     const lines = text.split("\n");
     const line = lines[position.line];
     if (line === undefined) {
         return null;
     }
     // dots are part of the name (e.g. V.P.FOO.BAR), matching the grammar rule name = [_a-zA-Z0-9.]+
-    const varRegex = /V\.(P|S|L|CYC)\.[_a-zA-Z0-9.]+/g;
+    const symbolRegex = /P\d+(?:\[[^\]\r\n]+\])*|V\.(?:P|S|L|CYC)\.[_a-zA-Z0-9.]+/g;
 
     // scan the line once and return the variable that contains the position (single pass instead of O(col^2))
     let match: RegExpExecArray | null;
-    while ((match = varRegex.exec(line)) !== null) {
+    while ((match = symbolRegex.exec(line)) !== null) {
         const start = match.index;
         const end = start + match[0].length;
+        if (match[0].startsWith("P")) {
+            const preceding = start > 0 ? line[start - 1] : "";
+            const validPrecedingCharacter = start === 0
+                || preceding === "X"
+                || /[\s=,+\-*/&|<>()\[]/.test(preceding);
+            if (!validPrecedingCharacter) {
+                continue;
+            }
+        }
         if (position.character >= start && position.character <= end) {
             return match[0];
         }

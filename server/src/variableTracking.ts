@@ -1,6 +1,11 @@
 import { ParseResults } from "./parsingResults";
 import { Match, Position } from "./parserClasses";
 import { MatchType } from "./matchTypes";
+import {
+    ArithmeticCertainty,
+    ArithmeticReferenceState,
+    evaluateArithmeticExpression
+} from "./arithmeticExpressions";
 
 /** CNC data types available for locally declared variables. */
 export enum VariableDataType {
@@ -32,7 +37,7 @@ export interface TrackedVariableValue {
  */
 export interface TrackedVariableState {
     /** Whether ordinary sequential execution yields one known value. */
-    certainty: "certain" | "possible" | "unknown";
+    certainty: ArithmeticCertainty;
     /** Known literal values on all paths that can be described. */
     values: TrackedVariableValue[];
     /** Whether an analyzed control path has an untrackable value. */
@@ -41,14 +46,15 @@ export interface TrackedVariableState {
     sourceOffset?: number;
 }
 
-interface VariableEvent {
+interface SymbolEvent {
     offset: number;
-    variableName: string;
-    value?: TrackedVariableValue;
+    symbolName: string;
+    expression?: Match;
+    literalValue?: TrackedVariableValue;
     inControlBlock: boolean;
 }
 
-const analyses = new Map<string, VariableEvent[]>();
+const analyses = new Map<string, SymbolEvent[]>();
 const MAX_ANALYSIS_CACHE_SIZE = 16;
 const literalValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
@@ -69,42 +75,200 @@ export function getVariableStateAt(
     variableName: string,
     position: Position
 ): TrackedVariableState {
+    return getSymbolStateAt(parseResults, variableName, position);
+}
+
+/**
+ * Determines the value state of either a V-variable or P-parameter at a source position.
+ *
+ * All preceding symbol events are evaluated in source order so expressions can reference other
+ * variables and P-parameters assigned earlier in the document.
+ *
+ * @param parseResults The parsed source document.
+ * @param symbolName The V-variable or P-parameter base name.
+ * @param position The zero-based use position.
+ * @returns The conservative symbol state at that position.
+ */
+export function getSymbolStateAt(
+    parseResults: ParseResults,
+    symbolName: string,
+    position: Position,
+    includeEventsAtPosition = true
+): TrackedVariableState {
     const targetOffset = parseResultsOffsetAt(parseResults, position);
-    const events = getVariableEvents(parseResults)
-        .filter(event => event.variableName === variableName && event.offset <= targetOffset)
-        .sort((left, right) => left.offset - right.offset);
-    let state: TrackedVariableState = { certainty: "unknown", values: [], hasUnknownPath: true };
+    const events = getSymbolEvents(parseResults).filter(event =>
+        includeEventsAtPosition
+            ? event.offset <= targetOffset
+            : event.offset < targetOffset
+    );
+    const states = new Map<string, TrackedVariableState>();
 
     for (const event of events) {
+        const previous = states.get(event.symbolName) ?? {
+            certainty: ArithmeticCertainty.unknown,
+            values: [],
+            hasUnknownPath: true
+        };
+        const value = evaluateEventValue(event, states);
         if (event.inControlBlock) {
             const values = uniqueValues([
-                ...state.values,
-                ...(event.value ? [event.value] : [])
+                ...previous.values,
+                ...value.values
             ]);
-            state = {
-                certainty: values.length > 0 ? "possible" : "unknown",
+            states.set(event.symbolName, {
+                certainty: values.length > 0 ? ArithmeticCertainty.possible : ArithmeticCertainty.unknown,
                 values,
-                hasUnknownPath: state.hasUnknownPath || event.value === undefined,
+                hasUnknownPath: previous.hasUnknownPath || value.hasUnknownPath,
                 sourceOffset: event.offset
-            };
-        } else if (event.value) {
-            state = {
-                certainty: "certain",
-                values: [event.value],
+            });
+        } else if (!value.hasUnknownPath && value.values.length > 0) {
+            states.set(event.symbolName, {
+                certainty: value.certainty,
+                values: value.values,
                 hasUnknownPath: false,
                 sourceOffset: event.offset
-            };
+            });
         } else {
-            state = {
-                certainty: "unknown",
-                values: [],
+            states.set(event.symbolName, {
+                certainty: ArithmeticCertainty.unknown,
+                values: value.values,
                 hasUnknownPath: true,
                 sourceOffset: event.offset
-            };
+            });
         }
+
     }
 
-    return state;
+    return states.get(symbolName) ?? {
+        certainty: ArithmeticCertainty.unknown,
+        values: [],
+        hasUnknownPath: true
+    };
+}
+
+/**
+ * Resolves a symbol state for a concrete symbol match, respecting assignment sides.
+ *
+ * A target match sees the new value after its assignment, while a reference on the right-hand
+ * side sees the state immediately before that assignment.
+ *
+ * @param parseResults The parsed source document.
+ * @param symbolMatch The hovered symbol parser match.
+ * @returns The symbol state appropriate for that exact occurrence.
+ */
+export function getSymbolStateAtMatch(
+    parseResults: ParseResults,
+    symbolMatch: Match
+): TrackedVariableState {
+    const assignment = findContainingMatch(
+        parseResults.results.fileTree,
+        symbolMatch,
+        [MatchType.variableAssignment, MatchType.programParameterAssignment]
+    );
+    if (!assignment) {
+        return getSymbolStateAt(
+            parseResults,
+            symbolMatch.name ?? symbolMatch.text,
+            toZeroBasedPosition(symbolMatch.location.start)
+        );
+    }
+
+    const valueMatch = findMatches(assignment.content, MatchType.variableAssignmentValue)[0];
+    const isAssignmentTarget = symbolMatch.location.start.offset < (valueMatch?.location.start.offset ?? Infinity);
+    const targetOffset = isAssignmentTarget
+        ? assignment.location.end.offset
+        : assignment.location.start.offset;
+    return getSymbolStateAtOffset(
+        parseResults,
+        symbolMatch.name ?? symbolMatch.text,
+        targetOffset,
+        isAssignmentTarget
+    );
+}
+
+/**
+ * Finds a V-variable or P-parameter match at a position, including references stored inside
+ * arithmetic expression AST objects.
+ *
+ * @param tree The parsed program tree.
+ * @param position The zero-based cursor position.
+ * @returns The most precise symbol match, or `null`.
+ */
+export function findSymbolMatchAtPosition(tree: unknown, position: Position): Match | null {
+    if (Array.isArray(tree)) {
+        for (const item of tree) {
+            const match = findSymbolMatchAtPosition(item, position);
+            if (match) {
+                return match;
+            }
+        }
+    } else if (tree && typeof tree === "object") {
+        const candidate = tree as Partial<Match> & Record<string, unknown>;
+        if (candidate.location
+            && (candidate.type === MatchType.variable || candidate.type === MatchType.programParameter)
+            && candidate.location.start.line - 1 <= position.line
+            && candidate.location.end.line - 1 >= position.line
+            && (candidate.location.start.line - 1 !== position.line
+                || candidate.location.start.column - 1 <= position.character)
+            && (candidate.location.end.line - 1 !== position.line
+                || candidate.location.end.column - 1 >= position.character)) {
+            return candidate as Match;
+        }
+        for (const value of Object.values(candidate)) {
+            const match = findSymbolMatchAtPosition(value, position);
+            if (match) {
+                return match;
+            }
+        }
+    }
+    return null;
+}
+
+function getSymbolStateAtOffset(
+    parseResults: ParseResults,
+    symbolName: string,
+    offset: number,
+    includeEventsAtPosition: boolean
+): TrackedVariableState {
+    const before = parseResults.plainText.slice(0, Math.max(0, offset));
+    const lines = before.split(/\r\n|\r|\n/);
+    return getSymbolStateAt(
+        parseResults,
+        symbolName,
+        new Position(lines.length - 1, lines[lines.length - 1].length),
+        includeEventsAtPosition
+    );
+}
+
+function findContainingMatch(
+    tree: unknown,
+    child: Match,
+    types: MatchType[]
+): Match | null {
+    if (Array.isArray(tree)) {
+        for (const item of tree) {
+            const found = findContainingMatch(item, child, types);
+            if (found) {
+                return found;
+            }
+        }
+    } else if (tree && typeof tree === "object") {
+        const match = tree as Match;
+        if (match.location
+            && child.location.start.offset >= match.location.start.offset
+            && child.location.end.offset <= match.location.end.offset
+            && types.includes(match.type)) {
+            return match;
+        }
+        if (match.content) {
+            return findContainingMatch(match.content, child, types);
+        }
+    }
+    return null;
+}
+
+function toZeroBasedPosition(position: { line: number; column: number }): Position {
+    return new Position(position.line - 1, position.column - 1);
 }
 
 /**
@@ -128,7 +292,7 @@ export function isQuotedString(text: string): boolean {
  * @param parseResults The parsed source document.
  * @returns Ordered parser-derived source events.
  */
-function getVariableEvents(parseResults: ParseResults): VariableEvent[] {
+function getSymbolEvents(parseResults: ParseResults): SymbolEvent[] {
     const cached = analyses.get(parseResults.plainText);
     if (cached) {
         return cached;
@@ -140,6 +304,10 @@ function getVariableEvents(parseResults: ParseResults): VariableEvent[] {
     const assignmentEvents = findMatches(
         parseResults.results.fileTree,
         MatchType.variableAssignment
+    ).map(match => parseAssignmentEvent(match, controlRanges));
+    const parameterEvents = findMatches(
+        parseResults.results.fileTree,
+        MatchType.programParameterAssignment
     ).map(match => parseAssignmentEvent(match, controlRanges));
 
     /**
@@ -193,7 +361,8 @@ function getVariableEvents(parseResults: ParseResults): VariableEvent[] {
         return -1;
     }
 
-    const events = [...declarationEvents, ...assignmentEvents].sort((left, right) => left.offset - right.offset);
+    const events = [...declarationEvents, ...assignmentEvents, ...parameterEvents]
+        .sort((left, right) => left.offset - right.offset);
     analyses.set(parseResults.plainText, events);
     if (analyses.size > MAX_ANALYSIS_CACHE_SIZE) {
         const oldest = analyses.keys().next().value;
@@ -205,7 +374,7 @@ function getVariableEvents(parseResults: ParseResults): VariableEvent[] {
 }
 
 /** Parses the literal initializer and optional type from a variable declaration match. */
-function parseDeclarationEvent(match: Match): VariableEvent[] {
+function parseDeclarationEvent(match: Match): SymbolEvent[] {
     if (!match.name) {
         return [];
     }
@@ -214,8 +383,9 @@ function parseDeclarationEvent(match: Match): VariableEvent[] {
     const stringLength = typeMatch?.text.match(/\[(\d+)\]/)?.[1];
     return [{
         offset: match.location.start.offset,
-        variableName: match.name,
-        value: valueMatch && isTrackedLiteral(valueMatch.text.trim()) ? {
+        symbolName: match.name,
+        expression: findMatches(valueMatch?.content, MatchType.arithmeticExpression)[0],
+        literalValue: valueMatch && isTrackedLiteral(valueMatch.text.trim()) ? {
             text: valueMatch.text.trim(),
             declaredType: parseVariableDataType(typeMatch?.text),
             declaredStringLength: stringLength ? Number(stringLength) : undefined
@@ -234,15 +404,69 @@ function parseDeclarationEvent(match: Match): VariableEvent[] {
 function parseAssignmentEvent(
     match: Match,
     controlRanges: Array<{ start: { offset: number }; end: { offset: number } }>
-): VariableEvent {
+): SymbolEvent {
     const valueMatch = findMatches(match.content, MatchType.variableAssignmentValue)[0];
-    const valueText = valueMatch?.text.trim() ?? "";
     return {
         offset: match.location.start.offset,
-        variableName: match.name ?? "",
-        value: isTrackedLiteral(valueText) ? { text: valueText } : undefined,
+        symbolName: match.name ?? "",
+        expression: findMatches(valueMatch?.content, MatchType.arithmeticExpression)[0],
+        literalValue: valueMatch && isTrackedLiteral(valueMatch.text.trim())
+            ? { text: valueMatch.text.trim() }
+            : undefined,
         inControlBlock: isOffsetInLocations(match.location.start.offset, controlRanges)
     };
+}
+
+/**
+ * Evaluates an event value against the symbol states available before that event.
+ */
+function evaluateEventValue(
+    event: SymbolEvent,
+    states: Map<string, TrackedVariableState>
+): {
+    values: TrackedVariableValue[];
+    certainty: ArithmeticCertainty;
+    hasUnknownPath: boolean;
+} {
+    if (!event.expression) {
+        return {
+            values: event.literalValue ? [event.literalValue] : [],
+            certainty: ArithmeticCertainty.certain,
+            hasUnknownPath: !event.literalValue
+        };
+    }
+    const result = evaluateArithmeticExpression(
+        event.expression.content,
+        symbolName => toArithmeticReferenceState(states.get(symbolName))
+    );
+    return {
+        values: result.certainty === ArithmeticCertainty.unknown
+            ? []
+            : result.values.map(value => {
+                const text = typeof value === "string" ? value : formatExpressionNumber(value);
+                return {
+                    text,
+                    declaredType: event.literalValue?.declaredType,
+                    declaredStringLength: event.literalValue?.declaredStringLength
+                };
+            }),
+        certainty: result.certainty,
+        hasUnknownPath: result.certainty === ArithmeticCertainty.unknown || result.issues.length > 0
+    };
+}
+
+function toArithmeticReferenceState(state: TrackedVariableState | undefined): ArithmeticReferenceState | null {
+    if (!state || state.values.length === 0 || state.hasUnknownPath) {
+        return null;
+    }
+    return {
+        values: state.values.map(value => isQuotedString(value.text) ? value.text : Number(value.text)),
+        certainty: state.certainty
+    };
+}
+
+function formatExpressionNumber(value: number): string {
+    return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
 }
 
 /**

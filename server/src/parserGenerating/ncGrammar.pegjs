@@ -39,13 +39,26 @@
       blockNumberLabel: "blockNumberLabel",
       varDeclaration: "varDeclaration",
       variable:"variable",
+      programParameter: "programParameter",
+      arithmeticSymbol: "arithmeticSymbol",
+      programParameterAssignment: "programParameterAssignment",
       variableAssignment: "variableAssignment",
       variableAssignmentValue: "variableAssignmentValue",
       variableType: "variableType",
+      arithmeticExpression: "arithmeticExpression",
       lineComment : "lineComment",
       blockComment: "blockComment",
       
       // matches ending with Doc are interpreted as items within a docComment (see end of file)
+  };
+
+  const expressionKinds = {
+      literal: "literal",
+      constant: "constant",
+      reference: "reference",
+      unary: "unary",
+      binary: "binary",
+      function: "function"
   };
   
  class LightMatch {
@@ -91,6 +104,15 @@
     if(Date.now() - startTime > 5000){
       throw new Error(timeOutMsg);
     }
+  }
+
+  function buildBinaryExpression(left, rest) {
+    return rest.reduce((expression, item) => ({
+      kind: expressionKinds.binary,
+      operator: item[1],
+      left: expression,
+      right: item[3]
+    }), left);
   }
 }
 
@@ -300,6 +322,7 @@ default_block                                                // line with any wh
 = (whitespace+
 / comment                                             
 / prg_call
+/ program_parameter_assignment
 / variable_assignment
 / var
 / command
@@ -313,12 +336,20 @@ variable_assignment
   return new Match(types.variableAssignment, content, location(), text(), content[0].name);
 }
 
+program_parameter_assignment
+= content:(program_parameter grayspaces "=" grayspaces variable_assignment_value) {
+  return new Match(types.programParameterAssignment, content, location(), text(), content[0].name);
+}
+
 variable_assignment_value
-= value:$("[" [^\]]* "]") {
+= expression:arithmetic_expression {
+  return new Match(types.variableAssignmentValue, expression, location(), text(), expression.text);
+}
+/ value:$("[" [^\]]* "]") {
   return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
 }
-/ value:$(!line_comment !linebreak !"\\" .)+ {
-  return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
+/ value:string {
+  return new Match(types.variableAssignmentValue, value, location(), text(), value);
 }
 / value:$("") {
   return new Match(types.variableAssignmentValue, value, location(), value, "");
@@ -338,6 +369,11 @@ parameter_trash_token "parameter_trash_token"
 var
 =id:var_name $var_index?{
   return new Match(types.variable, id, location(), text(), id.name);
+}
+
+program_parameter
+= "P" number:non_neg_integer indexes:$var_index? {
+  return new Match(types.programParameter, null, location(), text(), "P" + number + indexes);
 }
 
 stop_trashing
@@ -430,12 +466,146 @@ content:(param grayspaces "=" grayspaces cycle_param_value){
   return new Match(types.cycleParameterAssignment, content, location(), text(), content[0].name);
 }
 
-cycle_param_value = content:(var/string/cycle_call_param_line_trash_token?) {
+cycle_param_value = content:(string/arithmetic_expression/cycle_call_param_line_trash_token?) {
   return new Match(types.cycleParameterValue, content, location(), text(), null);
 }
 
 cycle_call_param_line_trash_token                           // trashes non-relevant tokens in cycle call parameters
 = $(!("]"/"\r"/"\n"/"\\"/param/paramAssignement/line_comment/var/whitespace) .)+
+
+// Expressions enter at the lowest-precedence rule. Each following rule delegates to the next
+// higher-precedence rule, so 1 + 2 * 3 becomes 1 + (2 * 3) while preserving CNC operator priority.
+arithmetic_expression
+= expression:logical_or {
+  return new Match(types.arithmeticExpression, expression, location(), text(), null);
+}
+
+// Binary rules collect one "left" operand and zero or more "operator + right operand" items in
+// "rest". buildBinaryExpression folds them left-to-right into a nested binary-expression AST.
+logical_or
+= left:logical_xor rest:(grayspaces ("||" / keyword_or) grayspaces logical_xor)* {
+  return buildBinaryExpression(left, rest);
+}
+
+logical_xor
+= left:logical_and rest:(grayspaces keyword_xor grayspaces logical_and)* {
+  return buildBinaryExpression(left, rest);
+}
+
+logical_and
+= left:comparison rest:(grayspaces ("&&" / keyword_and) grayspaces comparison)* {
+  return buildBinaryExpression(left, rest);
+}
+
+comparison
+= left:bitwise_or rest:(grayspaces ("<=" / ">=" / "==" / "!=" / "<" / ">") grayspaces bitwise_or)* {
+  return buildBinaryExpression(left, rest);
+}
+
+bitwise_or
+= left:bitwise_xor rest:(grayspaces bitwise_or_operator grayspaces bitwise_xor)* {
+  return buildBinaryExpression(left, rest);
+}
+
+bitwise_xor
+= left:bitwise_and rest:(grayspaces "^" grayspaces bitwise_and)* {
+  return buildBinaryExpression(left, rest);
+}
+
+bitwise_and
+= left:additive rest:(grayspaces bitwise_and_operator grayspaces additive)* {
+  return buildBinaryExpression(left, rest);
+}
+
+additive
+= left:multiplicative rest:(grayspaces ("+" / "-") grayspaces multiplicative)* {
+  return buildBinaryExpression(left, rest);
+}
+
+multiplicative
+= left:power rest:(grayspaces multiplicative_operator grayspaces power)* {
+  return buildBinaryExpression(left, rest);
+}
+
+// Exponentiation differs from the left-associative rules above: the right operand is another
+// power expression, so 2 ** 3 ** 2 is represented as 2 ** (3 ** 2).
+power
+= left:unary grayspaces "**" grayspaces right:power {
+  return { kind: expressionKinds.binary, operator: "**", left: left, right: right };
+}
+/ unary
+
+// Unary operators are recursive on their argument, allowing chains such as --P1.
+unary
+= operator:("+" / "-") grayspaces argument:unary {
+  return { kind: expressionKinds.unary, operator: operator, argument: argument };
+}
+/ primary
+
+// Primary expressions are indivisible operands. Square brackets group an expression.
+primary
+= arithmetic_function
+/ grayspaces "[" grayspaces expression:logical_or grayspaces "]" {
+  return expression;
+}
+/ value:number {
+  return { kind: expressionKinds.literal, value: value, sourceValue: value };
+}
+/ value:("TRUE" / "FALSE") {
+  return {
+    kind: expressionKinds.literal,
+    value: value === "TRUE" ? 1 : 0,
+    sourceValue: value
+  };
+}
+/ constant:"PI" {
+  return { kind: expressionKinds.constant, name: constant };
+}
+/ reference:var {
+  return { kind: expressionKinds.reference, reference: reference };
+}
+/ reference:program_parameter {
+  return { kind: expressionKinds.reference, reference: reference };
+}
+/ reference:arithmetic_symbol {
+  return { kind: expressionKinds.reference, reference: reference };
+}
+
+// Function arguments reuse logical_or, which means every argument accepts the complete expression
+// grammar. Commas separate arguments; the parser does not constrain function-specific arity.
+arithmetic_function
+= name:$(
+  "ABS" / "SQRT" / "SQR" / "EXP" / "LN" / "DEXP" / "LOG" /
+  "INV" / "NOT" /
+  "SIN" / "COS" / "TAN" / "COT" / "ASIN" / "ACOS" / "ATAN2" / "ATAN" / "ACOT" /
+  "INT" / "FRACT" / "ROUND" / "CEIL" / "FLOOR" /
+  "MIN" / "MAX" / "SIGN" / "EXIST" / "SIZEOF")
+  grayspaces "[" grayspaces
+  args:(first:logical_or rest:(grayspaces "," grayspaces value:logical_or { return value; })* {
+    return [first, ...rest];
+  })?
+  grayspaces "]" {
+  return { kind: expressionKinds.function, name: name, arguments: args ?? [] };
+}
+
+// M/H symbols are represented as references so the evaluator can resolve them or mark them unknown.
+arithmetic_symbol
+= prefix:("M" / "H") number:non_neg_integer {
+  return new Match(types.arithmeticSymbol, null, location(), text(), prefix + number);
+}
+
+// Keyword operators require a non-identifier boundary to avoid splitting names with OR/AND/MOD
+// suffixes. Symbolic operators exclude their doubled logical variants.
+keyword_or = "OR" ![_a-zA-Z0-9] { return "OR"; }
+keyword_xor = "XOR" ![_a-zA-Z0-9] { return "XOR"; }
+keyword_and = "AND" ![_a-zA-Z0-9] { return "AND"; }
+keyword_mod = "MOD" ![_a-zA-Z0-9] { return "MOD"; }
+bitwise_or_operator = "|" !"|" { return "|"; }
+bitwise_and_operator = "&" !"&" { return "&"; }
+multiplicative_operator
+= "*" !"*" { return "*"; }
+/ "/" { return "/"; }
+/ keyword_mod
 
 label                                                       // a label to which you can jump by goto statement
 = "[" name:$([^\]]*) "]"{

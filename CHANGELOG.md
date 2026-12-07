@@ -25,7 +25,9 @@ Types of changes:
   - linked metadata files are watched and automatically reload after successful validation.
 - Variable value tracking for unambiguous sequential literal declarations and assignments. Cycle
   diagnostics use these values where possible, uncertain control-flow paths produce warnings, and
-  variable hover information displays known or possible values.
+  variable hover information displays known or possible values. Sequential `P`-parameters and safe
+  arithmetic expressions are evaluated with CNC operator precedence and documented functions;
+  provable function-domain and arithmetic errors are reported inside and outside cycle calls.
 - Update of generic data from [extension-resources repository](https://github.com/isg-stuttgart/extension-ressources) for additional/updatable hover and completion information.
 
 ### Fixed

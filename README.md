@@ -126,9 +126,16 @@ Consequently, a custom cycle can be validated correctly even if it does not yet 
 completion or cycle documentation entries.
 
 Variable values can be used by diagnostics when they are statically clear, for example a literal
-`#VAR` initializer or the latest literal assignment before a cycle call. Assignments in control flow
-produce conservative "possible value" handling: a known invalid path is reported as a warning rather
-than a definite error. Unknown or computed runtime values are not converted into guessed errors.
+`#VAR` initializer, the latest literal assignment, a previously assigned `P`-parameter, or an
+arithmetic expression composed of statically known values. The parser supports the documented
+operator precedence, square-bracket grouping, `V.*`/`P` references, arithmetic and trigonometric
+functions, bit operations, comparisons, and logical operations; macros are not evaluated.
+
+Assignments in control flow produce conservative "possible value" handling: a known invalid path is
+reported as a warning rather than a definite error. Unknown or computed runtime values are not
+converted into guessed errors. Arithmetic domains are also diagnosed, including `LN`, `LOG`,
+`SQRT`, inverse trigonometric functions, angle singularities, division by zero, and invalid
+bitwise/logical operands.
 
 ### Sub Program Comments
 You can define doc comments for your subprograms, cycles, Goto-Labels, Goto-Blocknumber, variables like this:

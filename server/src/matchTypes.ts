@@ -37,9 +37,13 @@ export enum MatchType {
     blockNumberLabel = "blockNumberLabel",
     varDeclaration = "varDeclaration",
     variable = "variable",
+    programParameter = "programParameter",
+    arithmeticSymbol = "arithmeticSymbol",
+    programParameterAssignment = "programParameterAssignment",
     variableAssignment = "variableAssignment",
     variableAssignmentValue = "variableAssignmentValue",
     variableType = "variableType",
+    arithmeticExpression = "arithmeticExpression",
     lineComment = "lineComment",
     blockComment = "blockComment"
 };

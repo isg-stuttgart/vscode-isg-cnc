@@ -30,6 +30,53 @@ suite('LS Cycle Hover Information', () => {
         assert.ok(getHoverContent(hoverMulti).includes("P6"));
         assert.ok(getHoverContent(hoverSingle).includes("P6"));
     });
+
+    test('Cycle parameter hover includes evaluated assigned value', () => {
+        const text = [
+            "#VAR",
+            "V.L.VALUE = 0",
+            "#ENDVAR",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.VALUE+25]"
+        ].join("\n");
+        const document = TextDocument.create("file:///cycle-value-hover.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 3, character: 39 },
+            document,
+            null,
+            new Map([["file:///cycle-value-hover.nc", document]])
+        );
+
+        assert.ok(JSON.stringify(hover?.contents).includes("Assigned value"));
+        assert.ok(JSON.stringify(hover?.contents).includes("25"));
+    });
+
+    test('Variable and P-parameter values hover inside cycle calls', () => {
+        const text = [
+            "#VAR",
+            "V.L.VALUE = 25",
+            "#ENDVAR",
+            "P10 = 30",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.VALUE]",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=P10]"
+        ].join("\n");
+
+        const variableDocument = TextDocument.create("file:///cycle-symbol-hover.nc", "isg-cnc", 0, text);
+        const variableHover = getHoverInformation(
+            { line: 4, character: 47 },
+            variableDocument,
+            null,
+            new Map([[variableDocument.uri, variableDocument]])
+        );
+        const pHover = getHoverInformation(
+            { line: 5, character: 43 },
+            variableDocument,
+            null,
+            new Map([[variableDocument.uri, variableDocument]])
+        );
+
+        assert.ok(JSON.stringify(variableHover?.contents).includes("25"));
+        assert.ok(JSON.stringify(pHover?.contents).includes("30"));
+    });
 });
 
 suite('LS Doc Comment Hover Content', () => {
@@ -135,6 +182,79 @@ suite('LS Doc Comment Hover Content', () => {
 
         assert.ok(JSON.stringify(hover?.contents).includes("Current value"));
         assert.ok(JSON.stringify(hover?.contents).includes("8"));
+    });
+
+    test("Variable hover includes a tracked expression value", () => {
+        const text = [
+            "#VAR",
+            "V.L.AXIS : UNS32 = 1",
+            "V.L.TRACKED : REAL = 0",
+            "#ENDVAR",
+            "V.L.TRACKED = V.L.AXIS + 24",
+            "XV.L.TRACKED"
+        ].join("\n");
+        const document = TextDocument.create("file:///tracked-expression.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 5, character: 4 },
+            document,
+            null,
+            new Map([["file:///tracked-expression.nc", document]])
+        );
+
+        assert.ok(JSON.stringify(hover?.contents).includes("Current value"));
+        assert.ok(JSON.stringify(hover?.contents).includes("25"));
+    });
+
+    test("Assignment target and right-hand variables use distinct values", () => {
+        const text = [
+            "#VAR",
+            "V.L.Diameter = 20",
+            "#ENDVAR",
+            "V.L.Diameter = V.L.Diameter + V.L.Diameter"
+        ].join("\n");
+        const document = TextDocument.create("file:///assignment-hover.nc", "isg-cnc", 0, text);
+        const openDocs = new Map([[document.uri, document]]);
+
+        const targetHover = getHoverInformation(
+            { line: 3, character: 4 },
+            document,
+            null,
+            openDocs
+        );
+        const leftHover = getHoverInformation(
+            { line: 3, character: 18 },
+            document,
+            null,
+            openDocs
+        );
+        const rightHover = getHoverInformation(
+            { line: 3, character: 32 },
+            document,
+            null,
+            openDocs
+        );
+
+        assert.ok(JSON.stringify(targetHover?.contents).includes("40"));
+        assert.ok(JSON.stringify(leftHover?.contents).includes("20"));
+        assert.ok(JSON.stringify(rightHover?.contents).includes("20"));
+    });
+
+    test("P-parameter hover includes tracked expression value", () => {
+        const text = [
+            "P10 = 20",
+            "P11 = P10 * 2",
+            "XP11"
+        ].join("\n");
+        const document = TextDocument.create("file:///tracked-p-parameter.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 2, character: 2 },
+            document,
+            null,
+            new Map([["file:///tracked-p-parameter.nc", document]])
+        );
+
+        assert.ok(JSON.stringify(hover?.contents).includes("(P-Parameter)"));
+        assert.ok(JSON.stringify(hover?.contents).includes("40"));
     });
 
     test("Hover Content for Variable", async () => {
