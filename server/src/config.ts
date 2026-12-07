@@ -32,6 +32,20 @@ export function getDocumentationPathWithLocale(): string {
     return documentationPath + leadingSlash + getLocale() + "/index.html";
 }
 
+/**
+ * Returns a direct documentation-page URI for one documentation id.
+ *
+ * @param id The documentation id to append to the configured documentation root.
+ * @returns A localized page URI, or an empty string when no documentation root is configured.
+ */
+export function getDocumentationPageById(id: string | undefined): string {
+    if (!id || !documentationPath) {
+        return "";
+    }
+    const trailingSlash = documentationPath.endsWith("/") ? "" : "/";
+    return documentationPath + trailingSlash + getLocale() + "/" + id + ".html";
+}
+
 // formatting of cycle snippets
 export enum CycleSnippetFormatting {
     multiLine = "multi-line",

@@ -15,8 +15,10 @@ import { createFileWatcher, FileWatcher } from "./fileWatcher";
 import { getSymbolStateAt } from "./variableTracking";
 import { ArithmeticCertainty, evaluateArithmeticExpression } from "./arithmeticExpressions";
 import { getArithmeticExpressionErrorMessage } from "./arithmeticExpressionErrors";
+import { getDocumentationPageById } from "./config";
 
 const source = "isg-cnc";
+const arithmeticExpressionDocumentationId = "206014219";
 const numericValuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 let activeCycles = indexCycles(parseCyclesJson(rawCycleData));
@@ -143,12 +145,18 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
 
         // A missing parameter has no source token to mark, so highlight the containing call instead.
         if (missingParameters.length > 0) {
+            const parameterDocumentation = getDocumentationPageById(
+                cycle.documentationReference?.parameter
+            );
             diagnostics.push({
                 severity: DiagnosticSeverity.Error,
                 range: rangeOfMatch(document, cycleCall),
                 source,
                 code: "cycle-missing-required-parameter",
-                message: missingRequiredMessage(cycle.name, missingParameters.map(parameter => parameter.name))
+                message: missingRequiredMessage(cycle.name, missingParameters.map(parameter => parameter.name)),
+                ...(parameterDocumentation
+                    ? { codeDescription: { href: parameterDocumentation } }
+                    : {})
             });
         }
 
@@ -159,6 +167,9 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                 assignment.content,
                 [MatchType.cycleParameter]
             )[0] ?? null;
+            const parameterDocumentation = getDocumentationPageById(
+                cycle.documentationReference?.parameter
+            );
 
             // For unknown names, the parameter identifier is more useful than its assigned value.
             if (!parameter) {
@@ -168,7 +179,10 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                         range: rangeOfMatch(document, parameterMatch),
                         source,
                         code: "cycle-unknown-parameter",
-                        message: unknownParameterMessage(cycle.name, assignment.name ?? assignment.text)
+                        message: unknownParameterMessage(cycle.name, assignment.name ?? assignment.text),
+                        ...(parameterDocumentation
+                            ? { codeDescription: { href: parameterDocumentation } }
+                            : {})
                     });
                 }
                 continue;
@@ -185,7 +199,10 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                         range: rangeOfMatch(document, parameterMatch),
                         source,
                         code: "cycle-missing-parameter-value",
-                        message: missingValueMessage(parameter.name)
+                        message: missingValueMessage(parameter.name),
+                        ...(parameterDocumentation
+                            ? { codeDescription: { href: parameterDocumentation } }
+                            : {})
                     });
                 }
                 continue;
@@ -199,7 +216,11 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                     range: rangeOfMatch(document, valueMatch),
                     source,
                     code: "cycle-parameter-value",
-                    message: valueResult.message
+                    message: valueResult.message,
+                    ...getArithmeticOrCycleCodeDescription(
+                        valueResult,
+                        parameterDocumentation
+                    )
                 });
             }
         }
@@ -222,6 +243,7 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
 interface ParameterValueDiagnostic {
     severity: DiagnosticSeverity;
     message: string;
+    arithmeticIssue?: boolean;
 }
 
 /**
@@ -271,7 +293,8 @@ function validateParameterValue(
                 severity: result.certainty === ArithmeticCertainty.possible
                     ? DiagnosticSeverity.Warning
                     : DiagnosticSeverity.Error,
-                message: formatArithmeticIssues(result.issues)
+                message: formatArithmeticIssues(result.issues),
+                arithmeticIssue: true
             };
         }
         if (result.certainty === ArithmeticCertainty.unknown || result.values.length === 0) {
@@ -356,12 +379,35 @@ function getArithmeticDiagnostics(
                 range: rangeOfMatch(document, expression),
                 source,
                 code: "arithmetic-expression-domain",
-                message: formatArithmeticIssues(result.issues)
+                message: formatArithmeticIssues(result.issues),
+                ...codeDescriptionForId(arithmeticExpressionDocumentationId)
             });
         }
 
     }
     return diagnostics;
+}
+
+/**
+ * Selects an expression-documentation link for arithmetic errors and a parameter-table link
+ * for ordinary cycle-value errors.
+ */
+function getArithmeticOrCycleCodeDescription(
+    valueResult: ParameterValueDiagnostic,
+    parameterDocumentation: string
+): { codeDescription?: { href: string } } {
+    if (valueResult.arithmeticIssue) {
+        return codeDescriptionForId(arithmeticExpressionDocumentationId);
+    }
+    return parameterDocumentation
+        ? { codeDescription: { href: parameterDocumentation } }
+        : {};
+}
+
+/** Builds an optional LSP code description for one documentation id. */
+function codeDescriptionForId(id: string): { codeDescription?: { href: string } } {
+    const href = getDocumentationPageById(id);
+    return href ? { codeDescription: { href } } : {};
 }
 
 /**

@@ -286,6 +286,60 @@ suite("Cycle parameter diagnostics", () => {
         assert.strictEqual(diagnostic.range.end.character, text.indexOf("@P999") + "@P999".length);
     });
 
+    test("links unknown parameters to the cycle parameter documentation", () => {
+        updateSettings({
+            "isg-cnc": {
+                documentationPath: "https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/",
+                extensionForCycles: ".ecy",
+                locale: "en-GB",
+                cycleSnippetFormatting: "multi-line"
+            },
+            files: { associations: {} }
+        });
+        const diagnostic = getDiagnostics(
+            "L CYCLE [NAME=SysCalcCircle @P70=1]"
+        ).find(item => item.code === "cycle-unknown-parameter");
+
+        assert.ok(diagnostic?.codeDescription);
+        assert.strictEqual(
+            diagnostic.codeDescription.href,
+            "https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/en-GB/887947147.html"
+        );
+    });
+
+    test("links invalid values and arithmetic errors to their documentation", () => {
+        updateSettings({
+            "isg-cnc": {
+                documentationPath: "https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/",
+                extensionForCycles: ".ecy",
+                locale: "de-DE",
+                cycleSnippetFormatting: "multi-line"
+            },
+            files: { associations: {} }
+        });
+        const valueDiagnostic = getDiagnostics(
+            "L CYCLE [NAME=SysCalibLaserAligning @P13=0]"
+        ).find(item => item.code === "cycle-parameter-value");
+        const arithmeticDiagnostic = getDiagnostics(
+            "L CYCLE [NAME=SysCalibBacklash1 @P2=SQRT[0]]"
+        ).find(item => item.code === "cycle-parameter-value");
+        const standaloneArithmetic = getDiagnostics("P1=SQRT[0]")
+            .find(item => item.code === "arithmetic-expression-domain");
+
+        assert.ok(valueDiagnostic?.codeDescription?.href.endsWith("/de-DE/1207849995.html"));
+        assert.ok(arithmeticDiagnostic?.codeDescription?.href.endsWith("/de-DE/206014219.html"));
+        assert.ok(standaloneArithmetic?.codeDescription?.href.endsWith("/de-DE/206014219.html"));
+        updateSettings({
+            "isg-cnc": {
+                documentationPath: "",
+                extensionForCycles: ".ecy",
+                locale: "en-GB",
+                cycleSnippetFormatting: "multi-line"
+            },
+            files: { associations: {} }
+        });
+    });
+
     test("marks only an invalid parameter value", () => {
         const invalidValues = [
             { value: "-1", code: "cycle-parameter-value" },
