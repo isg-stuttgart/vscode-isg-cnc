@@ -23,6 +23,7 @@
       cycleParameter: "cycleParameter",
       cycleParameterAssignment: "cycleParameterAssignment",
       cycleParameterValue: "cycleParameterValue",
+      cycleParameterPlaceholder: "cycleParameterPlaceholder",
       cycleCallIncomplete: "cycleCallIncomplete",
       cycleParamList: "cycleParamList",
       
@@ -466,8 +467,13 @@ content:(param grayspaces "=" grayspaces cycle_param_value){
   return new Match(types.cycleParameterAssignment, content, location(), text(), content[0].name);
 }
 
-cycle_param_value = content:(string/arithmetic_expression/cycle_call_param_line_trash_token?) {
+cycle_param_value = content:(string/cycle_parameter_placeholder/arithmetic_expression/cycle_call_param_line_trash_token?) {
   return new Match(types.cycleParameterValue, content, location(), text(), null);
+}
+
+cycle_parameter_placeholder
+= value:$("[" [^\]\r\n]* "]") {
+  return new Match(types.cycleParameterPlaceholder, null, location(), value, null);
 }
 
 cycle_call_param_line_trash_token                           // trashes non-relevant tokens in cycle call parameters
@@ -567,8 +573,16 @@ primary
 / reference:program_parameter {
   return { kind: expressionKinds.reference, reference: reference };
 }
+/ reference:indexed_unknown_reference {
+  return { kind: expressionKinds.reference, reference: reference };
+}
 / reference:arithmetic_symbol {
   return { kind: expressionKinds.reference, reference: reference };
+}
+
+indexed_unknown_reference
+= name:$([A-Za-z_][A-Za-z_0-9.]*) indices:$("[" [^\]\r\n]* "]")+ {
+  return new Match(types.arithmeticSymbol, null, location(), text(), name + indices);
 }
 
 // Function arguments reuse logical_or, which means every argument accepts the complete expression

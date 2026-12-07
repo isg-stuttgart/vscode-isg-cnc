@@ -121,6 +121,14 @@ suite("Cycle parameter diagnostics", () => {
         assert.deepStrictEqual(getDiagnostics(text), []);
     });
 
+    test("treats indexed unknown values as runtime expressions", () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=Array[1]]";
+        const diagnostics = getDiagnostics(text)
+            .filter(item => item.code === "cycle-parameter-value");
+
+        assert.deepStrictEqual(diagnostics, []);
+    });
+
     test("tracks P parameters and expressions before cycle calls", () => {
         const text = [
             "N10 P10 = 10",
@@ -355,6 +363,20 @@ suite("Cycle parameter diagnostics", () => {
             assert.strictEqual(diagnostic.range.start.character, text.indexOf(invalid.value));
             assert.strictEqual(diagnostic.range.end.character, text.indexOf(invalid.value) + invalid.value.length);
         }
+    });
+
+    test("diagnoses every unresolved range placeholder without losing assignments", () => {
+        const cycleName = "SysCalcCircle";
+        const text = `L CYCLE [NAME=${cycleName}.cyc `
+            + Array.from({ length: 20 }, (_, index) => `@P${50 + index}=[-Infinity,Infinity]`).join(" ")
+            + "]";
+        const diagnostics = getDiagnostics(text);
+
+        assert.strictEqual(
+            diagnostics.filter(item => item.code === "cycle-parameter-value").length,
+            20
+        );
+        assert.ok(!diagnostics.some(item => item.code === "cycle-missing-required-parameter"));
     });
 
     test("uses declarations and sequential assignments as cycle parameter values", () => {

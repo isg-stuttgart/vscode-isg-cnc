@@ -49,6 +49,8 @@ const peggyParser: {parse: any, SyntaxError: any, DefaultTracer?: any} = // Gene
 // @ts-ignore
       cycleParameterValue: "cycleParameterValue",
 // @ts-ignore
+      cycleParameterPlaceholder: "cycleParameterPlaceholder",
+// @ts-ignore
       cycleCallIncomplete: "cycleCallIncomplete",
 // @ts-ignore
       cycleParamList: "cycleParamList",
@@ -572,18 +574,21 @@ function peg$parse(input, options) {
 
   var peg$r0 = /^[^\]]/;
   var peg$r1 = /^[A-Z]/;
-  var peg$r2 = /^[_a-zA-Z0-9]/;
-  var peg$r3 = /^[0-6]/;
-  var peg$r4 = /^[01]/;
-  var peg$r5 = /^[0-9]/;
-  var peg$r6 = /^[1-9]/;
-  var peg$r7 = /^[^)\r\n]/;
-  var peg$r8 = /^[^\r\n]/;
-  var peg$r9 = /^[\t ]/;
-  var peg$r10 = /^[^\n\r]/;
-  var peg$r11 = /^[_a-zA-Z0-9.]/;
-  var peg$r12 = /^[^\t ();"[\],#$\n\r]/;
-  var peg$r13 = /^[^"]/;
+  var peg$r2 = /^[^\]\r\n]/;
+  var peg$r3 = /^[A-Za-z_]/;
+  var peg$r4 = /^[A-Za-z_0-9.]/;
+  var peg$r5 = /^[_a-zA-Z0-9]/;
+  var peg$r6 = /^[0-6]/;
+  var peg$r7 = /^[01]/;
+  var peg$r8 = /^[0-9]/;
+  var peg$r9 = /^[1-9]/;
+  var peg$r10 = /^[^)\r\n]/;
+  var peg$r11 = /^[^\r\n]/;
+  var peg$r12 = /^[\t ]/;
+  var peg$r13 = /^[^\n\r]/;
+  var peg$r14 = /^[_a-zA-Z0-9.]/;
+  var peg$r15 = /^[^\t ();"[\],#$\n\r]/;
+  var peg$r16 = /^[^"]/;
 
   var peg$e0 = peg$otherExpectation("anyTrash");
   var peg$e1 = peg$anyExpectation();
@@ -662,116 +667,119 @@ function peg$parse(input, options) {
   var peg$e74 = peg$literalExpectation("\n", false);
   var peg$e75 = peg$otherExpectation("cycle_call_param_line");
   var peg$e76 = peg$literalExpectation("@", false);
-  var peg$e77 = peg$literalExpectation("||", false);
-  var peg$e78 = peg$literalExpectation("&&", false);
-  var peg$e79 = peg$literalExpectation("<=", false);
-  var peg$e80 = peg$literalExpectation(">=", false);
-  var peg$e81 = peg$literalExpectation("==", false);
-  var peg$e82 = peg$literalExpectation("!=", false);
-  var peg$e83 = peg$literalExpectation("<", false);
-  var peg$e84 = peg$literalExpectation(">", false);
-  var peg$e85 = peg$literalExpectation("^", false);
-  var peg$e86 = peg$literalExpectation("+", false);
-  var peg$e87 = peg$literalExpectation("-", false);
-  var peg$e88 = peg$literalExpectation("**", false);
-  var peg$e89 = peg$literalExpectation("TRUE", false);
-  var peg$e90 = peg$literalExpectation("FALSE", false);
-  var peg$e91 = peg$literalExpectation("PI", false);
-  var peg$e92 = peg$literalExpectation("ABS", false);
-  var peg$e93 = peg$literalExpectation("SQRT", false);
-  var peg$e94 = peg$literalExpectation("SQR", false);
-  var peg$e95 = peg$literalExpectation("EXP", false);
-  var peg$e96 = peg$literalExpectation("LN", false);
-  var peg$e97 = peg$literalExpectation("DEXP", false);
-  var peg$e98 = peg$literalExpectation("LOG", false);
-  var peg$e99 = peg$literalExpectation("INV", false);
-  var peg$e100 = peg$literalExpectation("NOT", false);
-  var peg$e101 = peg$literalExpectation("SIN", false);
-  var peg$e102 = peg$literalExpectation("COS", false);
-  var peg$e103 = peg$literalExpectation("TAN", false);
-  var peg$e104 = peg$literalExpectation("COT", false);
-  var peg$e105 = peg$literalExpectation("ASIN", false);
-  var peg$e106 = peg$literalExpectation("ACOS", false);
-  var peg$e107 = peg$literalExpectation("ATAN2", false);
-  var peg$e108 = peg$literalExpectation("ATAN", false);
-  var peg$e109 = peg$literalExpectation("ACOT", false);
-  var peg$e110 = peg$literalExpectation("INT", false);
-  var peg$e111 = peg$literalExpectation("FRACT", false);
-  var peg$e112 = peg$literalExpectation("ROUND", false);
-  var peg$e113 = peg$literalExpectation("CEIL", false);
-  var peg$e114 = peg$literalExpectation("FLOOR", false);
-  var peg$e115 = peg$literalExpectation("MIN", false);
-  var peg$e116 = peg$literalExpectation("MAX", false);
-  var peg$e117 = peg$literalExpectation("SIGN", false);
-  var peg$e118 = peg$literalExpectation("EXIST", false);
-  var peg$e119 = peg$literalExpectation("SIZEOF", false);
-  var peg$e120 = peg$literalExpectation(",", false);
-  var peg$e121 = peg$literalExpectation("M", false);
-  var peg$e122 = peg$literalExpectation("H", false);
-  var peg$e123 = peg$literalExpectation("OR", false);
-  var peg$e124 = peg$classExpectation(["_", ["a", "z"], ["A", "Z"], ["0", "9"]], false, false);
-  var peg$e125 = peg$literalExpectation("XOR", false);
-  var peg$e126 = peg$literalExpectation("AND", false);
-  var peg$e127 = peg$literalExpectation("MOD", false);
-  var peg$e128 = peg$literalExpectation("|", false);
-  var peg$e129 = peg$literalExpectation("&", false);
-  var peg$e130 = peg$literalExpectation("*", false);
-  var peg$e131 = peg$literalExpectation("BOOLEAN", false);
-  var peg$e132 = peg$literalExpectation("SGN08", false);
-  var peg$e133 = peg$literalExpectation("UNS08", false);
-  var peg$e134 = peg$literalExpectation("SGN16", false);
-  var peg$e135 = peg$literalExpectation("UNS16", false);
-  var peg$e136 = peg$literalExpectation("SGN32", false);
-  var peg$e137 = peg$literalExpectation("UNS32", false);
-  var peg$e138 = peg$literalExpectation("REAL", false);
-  var peg$e139 = peg$literalExpectation("STRING[", false);
-  var peg$e140 = peg$literalExpectation("12", false);
-  var peg$e141 = peg$classExpectation([["0", "6"]], false, false);
-  var peg$e142 = peg$literalExpectation("1", false);
-  var peg$e143 = peg$classExpectation(["0", "1"], false, false);
-  var peg$e144 = peg$classExpectation([["0", "9"]], false, false);
-  var peg$e145 = peg$classExpectation([["1", "9"]], false, false);
-  var peg$e146 = peg$literalExpectation("V.", false);
-  var peg$e147 = peg$literalExpectation("S", false);
-  var peg$e148 = peg$literalExpectation("CYC", false);
-  var peg$e149 = peg$otherExpectation("grayspace");
-  var peg$e150 = peg$otherExpectation("grayspaces");
-  var peg$e151 = peg$otherExpectation("grayline");
-  var peg$e152 = peg$otherExpectation("comment");
-  var peg$e153 = peg$otherExpectation("line_comment");
-  var peg$e154 = peg$otherExpectation("paren_comment");
-  var peg$e155 = peg$literalExpectation("(", false);
-  var peg$e156 = peg$classExpectation([")", "\r", "\n"], true, false);
-  var peg$e157 = peg$literalExpectation(")", false);
-  var peg$e158 = peg$otherExpectation("semicolon_comment");
-  var peg$e159 = peg$literalExpectation(";", false);
-  var peg$e160 = peg$classExpectation(["\r", "\n"], true, false);
-  var peg$e161 = peg$otherExpectation("block_comment");
-  var peg$e162 = peg$otherExpectation("whitespace");
-  var peg$e163 = peg$classExpectation(["\t", " "], false, false);
-  var peg$e164 = peg$otherExpectation("whitespaces");
-  var peg$e165 = peg$otherExpectation("linebreak");
-  var peg$e166 = peg$otherExpectation("non_linebreak");
-  var peg$e167 = peg$classExpectation(["\n", "\r"], true, false);
-  var peg$e168 = peg$otherExpectation("integer");
-  var peg$e169 = peg$otherExpectation("non_neg_integer");
-  var peg$e170 = peg$otherExpectation("number");
-  var peg$e171 = peg$otherExpectation("name");
-  var peg$e172 = peg$classExpectation(["_", ["a", "z"], ["A", "Z"], ["0", "9"], "."], false, false);
-  var peg$e173 = peg$otherExpectation("digit");
-  var peg$e174 = peg$otherExpectation("non_delimiter");
-  var peg$e175 = peg$classExpectation(["\t", " ", "(", ")", ";", "\"", "[", "]", ",", "#", "$", "\n", "\r"], true, false);
-  var peg$e176 = peg$otherExpectation("string");
-  var peg$e177 = peg$classExpectation(["\""], true, false);
-  var peg$e178 = peg$otherExpectation("program_doc_block_comment");
-  var peg$e179 = peg$literalExpectation("#COMMENT", false);
-  var peg$e180 = peg$literalExpectation("BEGIN", false);
-  var peg$e181 = peg$otherExpectation("program_doc_block_comment_body");
-  var peg$e182 = peg$otherExpectation("program_doc_block_comment_body_special_case");
-  var peg$e183 = peg$otherExpectation("program_doc_block_comment_body_keyword_line");
-  var peg$e184 = peg$otherExpectation("comment_end");
-  var peg$e185 = peg$literalExpectation("END", false);
-  var peg$e186 = peg$otherExpectation("markdownLinebreak");
+  var peg$e77 = peg$classExpectation(["]", "\r", "\n"], true, false);
+  var peg$e78 = peg$literalExpectation("||", false);
+  var peg$e79 = peg$literalExpectation("&&", false);
+  var peg$e80 = peg$literalExpectation("<=", false);
+  var peg$e81 = peg$literalExpectation(">=", false);
+  var peg$e82 = peg$literalExpectation("==", false);
+  var peg$e83 = peg$literalExpectation("!=", false);
+  var peg$e84 = peg$literalExpectation("<", false);
+  var peg$e85 = peg$literalExpectation(">", false);
+  var peg$e86 = peg$literalExpectation("^", false);
+  var peg$e87 = peg$literalExpectation("+", false);
+  var peg$e88 = peg$literalExpectation("-", false);
+  var peg$e89 = peg$literalExpectation("**", false);
+  var peg$e90 = peg$literalExpectation("TRUE", false);
+  var peg$e91 = peg$literalExpectation("FALSE", false);
+  var peg$e92 = peg$literalExpectation("PI", false);
+  var peg$e93 = peg$classExpectation([["A", "Z"], ["a", "z"], "_"], false, false);
+  var peg$e94 = peg$classExpectation([["A", "Z"], ["a", "z"], "_", ["0", "9"], "."], false, false);
+  var peg$e95 = peg$literalExpectation("ABS", false);
+  var peg$e96 = peg$literalExpectation("SQRT", false);
+  var peg$e97 = peg$literalExpectation("SQR", false);
+  var peg$e98 = peg$literalExpectation("EXP", false);
+  var peg$e99 = peg$literalExpectation("LN", false);
+  var peg$e100 = peg$literalExpectation("DEXP", false);
+  var peg$e101 = peg$literalExpectation("LOG", false);
+  var peg$e102 = peg$literalExpectation("INV", false);
+  var peg$e103 = peg$literalExpectation("NOT", false);
+  var peg$e104 = peg$literalExpectation("SIN", false);
+  var peg$e105 = peg$literalExpectation("COS", false);
+  var peg$e106 = peg$literalExpectation("TAN", false);
+  var peg$e107 = peg$literalExpectation("COT", false);
+  var peg$e108 = peg$literalExpectation("ASIN", false);
+  var peg$e109 = peg$literalExpectation("ACOS", false);
+  var peg$e110 = peg$literalExpectation("ATAN2", false);
+  var peg$e111 = peg$literalExpectation("ATAN", false);
+  var peg$e112 = peg$literalExpectation("ACOT", false);
+  var peg$e113 = peg$literalExpectation("INT", false);
+  var peg$e114 = peg$literalExpectation("FRACT", false);
+  var peg$e115 = peg$literalExpectation("ROUND", false);
+  var peg$e116 = peg$literalExpectation("CEIL", false);
+  var peg$e117 = peg$literalExpectation("FLOOR", false);
+  var peg$e118 = peg$literalExpectation("MIN", false);
+  var peg$e119 = peg$literalExpectation("MAX", false);
+  var peg$e120 = peg$literalExpectation("SIGN", false);
+  var peg$e121 = peg$literalExpectation("EXIST", false);
+  var peg$e122 = peg$literalExpectation("SIZEOF", false);
+  var peg$e123 = peg$literalExpectation(",", false);
+  var peg$e124 = peg$literalExpectation("M", false);
+  var peg$e125 = peg$literalExpectation("H", false);
+  var peg$e126 = peg$literalExpectation("OR", false);
+  var peg$e127 = peg$classExpectation(["_", ["a", "z"], ["A", "Z"], ["0", "9"]], false, false);
+  var peg$e128 = peg$literalExpectation("XOR", false);
+  var peg$e129 = peg$literalExpectation("AND", false);
+  var peg$e130 = peg$literalExpectation("MOD", false);
+  var peg$e131 = peg$literalExpectation("|", false);
+  var peg$e132 = peg$literalExpectation("&", false);
+  var peg$e133 = peg$literalExpectation("*", false);
+  var peg$e134 = peg$literalExpectation("BOOLEAN", false);
+  var peg$e135 = peg$literalExpectation("SGN08", false);
+  var peg$e136 = peg$literalExpectation("UNS08", false);
+  var peg$e137 = peg$literalExpectation("SGN16", false);
+  var peg$e138 = peg$literalExpectation("UNS16", false);
+  var peg$e139 = peg$literalExpectation("SGN32", false);
+  var peg$e140 = peg$literalExpectation("UNS32", false);
+  var peg$e141 = peg$literalExpectation("REAL", false);
+  var peg$e142 = peg$literalExpectation("STRING[", false);
+  var peg$e143 = peg$literalExpectation("12", false);
+  var peg$e144 = peg$classExpectation([["0", "6"]], false, false);
+  var peg$e145 = peg$literalExpectation("1", false);
+  var peg$e146 = peg$classExpectation(["0", "1"], false, false);
+  var peg$e147 = peg$classExpectation([["0", "9"]], false, false);
+  var peg$e148 = peg$classExpectation([["1", "9"]], false, false);
+  var peg$e149 = peg$literalExpectation("V.", false);
+  var peg$e150 = peg$literalExpectation("S", false);
+  var peg$e151 = peg$literalExpectation("CYC", false);
+  var peg$e152 = peg$otherExpectation("grayspace");
+  var peg$e153 = peg$otherExpectation("grayspaces");
+  var peg$e154 = peg$otherExpectation("grayline");
+  var peg$e155 = peg$otherExpectation("comment");
+  var peg$e156 = peg$otherExpectation("line_comment");
+  var peg$e157 = peg$otherExpectation("paren_comment");
+  var peg$e158 = peg$literalExpectation("(", false);
+  var peg$e159 = peg$classExpectation([")", "\r", "\n"], true, false);
+  var peg$e160 = peg$literalExpectation(")", false);
+  var peg$e161 = peg$otherExpectation("semicolon_comment");
+  var peg$e162 = peg$literalExpectation(";", false);
+  var peg$e163 = peg$classExpectation(["\r", "\n"], true, false);
+  var peg$e164 = peg$otherExpectation("block_comment");
+  var peg$e165 = peg$otherExpectation("whitespace");
+  var peg$e166 = peg$classExpectation(["\t", " "], false, false);
+  var peg$e167 = peg$otherExpectation("whitespaces");
+  var peg$e168 = peg$otherExpectation("linebreak");
+  var peg$e169 = peg$otherExpectation("non_linebreak");
+  var peg$e170 = peg$classExpectation(["\n", "\r"], true, false);
+  var peg$e171 = peg$otherExpectation("integer");
+  var peg$e172 = peg$otherExpectation("non_neg_integer");
+  var peg$e173 = peg$otherExpectation("number");
+  var peg$e174 = peg$otherExpectation("name");
+  var peg$e175 = peg$classExpectation(["_", ["a", "z"], ["A", "Z"], ["0", "9"], "."], false, false);
+  var peg$e176 = peg$otherExpectation("digit");
+  var peg$e177 = peg$otherExpectation("non_delimiter");
+  var peg$e178 = peg$classExpectation(["\t", " ", "(", ")", ";", "\"", "[", "]", ",", "#", "$", "\n", "\r"], true, false);
+  var peg$e179 = peg$otherExpectation("string");
+  var peg$e180 = peg$classExpectation(["\""], true, false);
+  var peg$e181 = peg$otherExpectation("program_doc_block_comment");
+  var peg$e182 = peg$literalExpectation("#COMMENT", false);
+  var peg$e183 = peg$literalExpectation("BEGIN", false);
+  var peg$e184 = peg$otherExpectation("program_doc_block_comment_body");
+  var peg$e185 = peg$otherExpectation("program_doc_block_comment_body_special_case");
+  var peg$e186 = peg$otherExpectation("program_doc_block_comment_body_keyword_line");
+  var peg$e187 = peg$otherExpectation("comment_end");
+  var peg$e188 = peg$literalExpectation("END", false);
+  var peg$e189 = peg$otherExpectation("markdownLinebreak");
 // @ts-ignore
 
   var peg$f0 = function(fileTree) {
@@ -1050,14 +1058,14 @@ return name};// @ts-ignore
   return new Match(types.cycleParameterValue, content, location(), text(), null);
 };// @ts-ignore
 
-  var peg$f42 = function(expression) {
+  var peg$f42 = function(value) {
 // @ts-ignore
-  return new Match(types.arithmeticExpression, expression, location(), text(), null);
+  return new Match(types.cycleParameterPlaceholder, null, location(), value, null);
 };// @ts-ignore
 
-  var peg$f43 = function(left, rest) {
+  var peg$f43 = function(expression) {
 // @ts-ignore
-  return buildBinaryExpression(left, rest);
+  return new Match(types.arithmeticExpression, expression, location(), text(), null);
 };// @ts-ignore
 
   var peg$f44 = function(left, rest) {
@@ -1100,27 +1108,32 @@ return name};// @ts-ignore
   return buildBinaryExpression(left, rest);
 };// @ts-ignore
 
-  var peg$f52 = function(left, right) {
+  var peg$f52 = function(left, rest) {
+// @ts-ignore
+  return buildBinaryExpression(left, rest);
+};// @ts-ignore
+
+  var peg$f53 = function(left, right) {
 // @ts-ignore
   return { kind: expressionKinds.binary, operator: "**", left: left, right: right };
 };// @ts-ignore
 
-  var peg$f53 = function(operator, argument) {
+  var peg$f54 = function(operator, argument) {
 // @ts-ignore
   return { kind: expressionKinds.unary, operator: operator, argument: argument };
 };// @ts-ignore
 
-  var peg$f54 = function(expression) {
+  var peg$f55 = function(expression) {
 // @ts-ignore
   return expression;
 };// @ts-ignore
 
-  var peg$f55 = function(value) {
+  var peg$f56 = function(value) {
 // @ts-ignore
   return { kind: expressionKinds.literal, value: value, sourceValue: value };
 };// @ts-ignore
 
-  var peg$f56 = function(value) {
+  var peg$f57 = function(value) {
 // @ts-ignore
   return {
 // @ts-ignore
@@ -1132,14 +1145,9 @@ return name};// @ts-ignore
   };
 };// @ts-ignore
 
-  var peg$f57 = function(constant) {
+  var peg$f58 = function(constant) {
 // @ts-ignore
   return { kind: expressionKinds.constant, name: constant };
-};// @ts-ignore
-
-  var peg$f58 = function(reference) {
-// @ts-ignore
-  return { kind: expressionKinds.reference, reference: reference };
 };// @ts-ignore
 
   var peg$f59 = function(reference) {
@@ -1152,79 +1160,94 @@ return name};// @ts-ignore
   return { kind: expressionKinds.reference, reference: reference };
 };// @ts-ignore
 
-  var peg$f61 = function(name, first, value) {// @ts-ignore
+  var peg$f61 = function(reference) {
+// @ts-ignore
+  return { kind: expressionKinds.reference, reference: reference };
+};// @ts-ignore
+
+  var peg$f62 = function(reference) {
+// @ts-ignore
+  return { kind: expressionKinds.reference, reference: reference };
+};// @ts-ignore
+
+  var peg$f63 = function(name, indices) {
+// @ts-ignore
+  return new Match(types.arithmeticSymbol, null, location(), text(), name + indices);
+};// @ts-ignore
+
+  var peg$f64 = function(name, first, value) {// @ts-ignore
  return value; };// @ts-ignore
 
-  var peg$f62 = function(name, first, rest) {
+  var peg$f65 = function(name, first, rest) {
 // @ts-ignore
     return [first, ...rest];
   };// @ts-ignore
 
-  var peg$f63 = function(name, args) {
+  var peg$f66 = function(name, args) {
 // @ts-ignore
   return { kind: expressionKinds.function, name: name, arguments: args ?? [] };
 };// @ts-ignore
 
-  var peg$f64 = function(prefix, number) {
+  var peg$f67 = function(prefix, number) {
 // @ts-ignore
   return new Match(types.arithmeticSymbol, null, location(), text(), prefix + number);
 };// @ts-ignore
 
-  var peg$f65 = function() {// @ts-ignore
+  var peg$f68 = function() {// @ts-ignore
  return "OR"; };// @ts-ignore
 
-  var peg$f66 = function() {// @ts-ignore
+  var peg$f69 = function() {// @ts-ignore
  return "XOR"; };// @ts-ignore
 
-  var peg$f67 = function() {// @ts-ignore
+  var peg$f70 = function() {// @ts-ignore
  return "AND"; };// @ts-ignore
 
-  var peg$f68 = function() {// @ts-ignore
+  var peg$f71 = function() {// @ts-ignore
  return "MOD"; };// @ts-ignore
 
-  var peg$f69 = function() {// @ts-ignore
+  var peg$f72 = function() {// @ts-ignore
  return "|"; };// @ts-ignore
 
-  var peg$f70 = function() {// @ts-ignore
+  var peg$f73 = function() {// @ts-ignore
  return "&"; };// @ts-ignore
 
-  var peg$f71 = function() {// @ts-ignore
+  var peg$f74 = function() {// @ts-ignore
  return "*"; };// @ts-ignore
 
-  var peg$f72 = function() {// @ts-ignore
+  var peg$f75 = function() {// @ts-ignore
  return "/"; };// @ts-ignore
 
-  var peg$f73 = function(name) {
+  var peg$f76 = function(name) {
 // @ts-ignore
   const id = name.toLowerCase()                             // labels are not case sensitive
 // @ts-ignore
   return new Match(types.label, null, location(), text(), id) 
 };// @ts-ignore
 
-  var peg$f74 = function() {
+  var peg$f77 = function() {
 // @ts-ignore
   return new Match(types.variable, text(), location(), text(), text()) 
 };// @ts-ignore
 
-  var peg$f75 = function(content) {// @ts-ignore
+  var peg$f78 = function(content) {// @ts-ignore
  return new Match(types.lineComment, content.trim(), location(), text(), null)};// @ts-ignore
 
-  var peg$f76 = function(content) {// @ts-ignore
+  var peg$f79 = function(content) {// @ts-ignore
  return new Match(types.lineComment, content.trim(), location(), text(), null)};// @ts-ignore
 
-  var peg$f77 = function() {// @ts-ignore
+  var peg$f80 = function() {// @ts-ignore
 return text()};// @ts-ignore
 
-  var peg$f78 = function() {// @ts-ignore
+  var peg$f81 = function() {// @ts-ignore
 return text()};// @ts-ignore
 
-  var peg$f79 = function() {// @ts-ignore
+  var peg$f82 = function() {// @ts-ignore
 return text()};// @ts-ignore
 
-  var peg$f80 = function(content) {// @ts-ignore
+  var peg$f83 = function(content) {// @ts-ignore
  return new Match(types.blockComment, content, location(), text(), null)};// @ts-ignore
 
-  var peg$f81 = function(keyword, name, rest) { 
+  var peg$f84 = function(keyword, name, rest) { 
 // @ts-ignore
   const type = keyword += "Doc";
 // @ts-ignore
@@ -7484,15 +7507,20 @@ peg$parsecycle_param_value() {
 // @ts-ignore
     if (s1 === peg$FAILED) {
 // @ts-ignore
-      s1 = peg$parsearithmetic_expression();
+      s1 = peg$parsecycle_parameter_placeholder();
 // @ts-ignore
       if (s1 === peg$FAILED) {
 // @ts-ignore
-        s1 = peg$parsecycle_call_param_line_trash_token();
+        s1 = peg$parsearithmetic_expression();
 // @ts-ignore
         if (s1 === peg$FAILED) {
 // @ts-ignore
-          s1 = null;
+          s1 = peg$parsecycle_call_param_line_trash_token();
+// @ts-ignore
+          if (s1 === peg$FAILED) {
+// @ts-ignore
+            s1 = null;
+          }
         }
       }
     }
@@ -7502,6 +7530,122 @@ peg$parsecycle_param_value() {
       peg$savedPos = s0;
 // @ts-ignore
       s1 = peg$f41(s1);
+    }
+// @ts-ignore
+    s0 = s1;
+
+// @ts-ignore
+    return s0;
+  }
+
+// @ts-ignore
+  function // @ts-ignore
+peg$parsecycle_parameter_placeholder() {
+// @ts-ignore
+    var s0, s1, s2, s3, s4, s5;
+
+// @ts-ignore
+    s0 = peg$currPos;
+// @ts-ignore
+    s1 = peg$currPos;
+// @ts-ignore
+    s2 = peg$currPos;
+// @ts-ignore
+    if (input.charCodeAt(peg$currPos) === 91) {
+// @ts-ignore
+      s3 = peg$c10;
+// @ts-ignore
+      peg$currPos++;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s3 = peg$FAILED;
+// @ts-ignore
+      if (peg$silentFails === 0) { peg$fail(peg$e25); }
+    }
+// @ts-ignore
+    if (s3 !== peg$FAILED) {
+// @ts-ignore
+      s4 = [];
+// @ts-ignore
+      if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+        s5 = input.charAt(peg$currPos);
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s5 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e77); }
+      }
+// @ts-ignore
+      while (s5 !== peg$FAILED) {
+// @ts-ignore
+        s4.push(s5);
+// @ts-ignore
+        if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+          s5 = input.charAt(peg$currPos);
+// @ts-ignore
+          peg$currPos++;
+// @ts-ignore
+        } else {
+// @ts-ignore
+          s5 = peg$FAILED;
+// @ts-ignore
+          if (peg$silentFails === 0) { peg$fail(peg$e77); }
+        }
+      }
+// @ts-ignore
+      if (input.charCodeAt(peg$currPos) === 93) {
+// @ts-ignore
+        s5 = peg$c11;
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s5 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e27); }
+      }
+// @ts-ignore
+      if (s5 !== peg$FAILED) {
+// @ts-ignore
+        s3 = [s3, s4, s5];
+// @ts-ignore
+        s2 = s3;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s2;
+// @ts-ignore
+        s2 = peg$FAILED;
+      }
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s2;
+// @ts-ignore
+      s2 = peg$FAILED;
+    }
+// @ts-ignore
+    if (s2 !== peg$FAILED) {
+// @ts-ignore
+      s1 = input.substring(s1, peg$currPos);
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s1 = s2;
+    }
+// @ts-ignore
+    if (s1 !== peg$FAILED) {
+// @ts-ignore
+      peg$savedPos = s0;
+// @ts-ignore
+      s1 = peg$f42(s1);
     }
 // @ts-ignore
     s0 = s1;
@@ -7841,7 +7985,7 @@ peg$parsearithmetic_expression() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s1 = peg$f42(s1);
+      s1 = peg$f43(s1);
     }
 // @ts-ignore
     s0 = s1;
@@ -7879,7 +8023,7 @@ peg$parselogical_or() {
 // @ts-ignore
         s5 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e77); }
+        if (peg$silentFails === 0) { peg$fail(peg$e78); }
       }
 // @ts-ignore
       if (s5 === peg$FAILED) {
@@ -7931,7 +8075,7 @@ peg$parselogical_or() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e77); }
+          if (peg$silentFails === 0) { peg$fail(peg$e78); }
         }
 // @ts-ignore
         if (s5 === peg$FAILED) {
@@ -7968,7 +8112,7 @@ peg$parselogical_or() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f43(s1, s2);
+      s0 = peg$f44(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8067,7 +8211,7 @@ peg$parselogical_xor() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f44(s1, s2);
+      s0 = peg$f45(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8109,7 +8253,7 @@ peg$parselogical_and() {
 // @ts-ignore
         s5 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e78); }
+        if (peg$silentFails === 0) { peg$fail(peg$e79); }
       }
 // @ts-ignore
       if (s5 === peg$FAILED) {
@@ -8161,7 +8305,7 @@ peg$parselogical_and() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e78); }
+          if (peg$silentFails === 0) { peg$fail(peg$e79); }
         }
 // @ts-ignore
         if (s5 === peg$FAILED) {
@@ -8198,7 +8342,7 @@ peg$parselogical_and() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f45(s1, s2);
+      s0 = peg$f46(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8240,7 +8384,7 @@ peg$parsecomparison() {
 // @ts-ignore
         s5 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e79); }
+        if (peg$silentFails === 0) { peg$fail(peg$e80); }
       }
 // @ts-ignore
       if (s5 === peg$FAILED) {
@@ -8255,7 +8399,7 @@ peg$parsecomparison() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e80); }
+          if (peg$silentFails === 0) { peg$fail(peg$e81); }
         }
 // @ts-ignore
         if (s5 === peg$FAILED) {
@@ -8270,7 +8414,7 @@ peg$parsecomparison() {
 // @ts-ignore
             s5 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e81); }
+            if (peg$silentFails === 0) { peg$fail(peg$e82); }
           }
 // @ts-ignore
           if (s5 === peg$FAILED) {
@@ -8285,7 +8429,7 @@ peg$parsecomparison() {
 // @ts-ignore
               s5 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e82); }
+              if (peg$silentFails === 0) { peg$fail(peg$e83); }
             }
 // @ts-ignore
             if (s5 === peg$FAILED) {
@@ -8300,7 +8444,7 @@ peg$parsecomparison() {
 // @ts-ignore
                 s5 = peg$FAILED;
 // @ts-ignore
-                if (peg$silentFails === 0) { peg$fail(peg$e83); }
+                if (peg$silentFails === 0) { peg$fail(peg$e84); }
               }
 // @ts-ignore
               if (s5 === peg$FAILED) {
@@ -8315,7 +8459,7 @@ peg$parsecomparison() {
 // @ts-ignore
                   s5 = peg$FAILED;
 // @ts-ignore
-                  if (peg$silentFails === 0) { peg$fail(peg$e84); }
+                  if (peg$silentFails === 0) { peg$fail(peg$e85); }
                 }
               }
             }
@@ -8367,7 +8511,7 @@ peg$parsecomparison() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e79); }
+          if (peg$silentFails === 0) { peg$fail(peg$e80); }
         }
 // @ts-ignore
         if (s5 === peg$FAILED) {
@@ -8382,7 +8526,7 @@ peg$parsecomparison() {
 // @ts-ignore
             s5 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e80); }
+            if (peg$silentFails === 0) { peg$fail(peg$e81); }
           }
 // @ts-ignore
           if (s5 === peg$FAILED) {
@@ -8397,7 +8541,7 @@ peg$parsecomparison() {
 // @ts-ignore
               s5 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e81); }
+              if (peg$silentFails === 0) { peg$fail(peg$e82); }
             }
 // @ts-ignore
             if (s5 === peg$FAILED) {
@@ -8412,7 +8556,7 @@ peg$parsecomparison() {
 // @ts-ignore
                 s5 = peg$FAILED;
 // @ts-ignore
-                if (peg$silentFails === 0) { peg$fail(peg$e82); }
+                if (peg$silentFails === 0) { peg$fail(peg$e83); }
               }
 // @ts-ignore
               if (s5 === peg$FAILED) {
@@ -8427,7 +8571,7 @@ peg$parsecomparison() {
 // @ts-ignore
                   s5 = peg$FAILED;
 // @ts-ignore
-                  if (peg$silentFails === 0) { peg$fail(peg$e83); }
+                  if (peg$silentFails === 0) { peg$fail(peg$e84); }
                 }
 // @ts-ignore
                 if (s5 === peg$FAILED) {
@@ -8442,7 +8586,7 @@ peg$parsecomparison() {
 // @ts-ignore
                     s5 = peg$FAILED;
 // @ts-ignore
-                    if (peg$silentFails === 0) { peg$fail(peg$e84); }
+                    if (peg$silentFails === 0) { peg$fail(peg$e85); }
                   }
                 }
               }
@@ -8479,7 +8623,7 @@ peg$parsecomparison() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f46(s1, s2);
+      s0 = peg$f47(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8578,7 +8722,7 @@ peg$parsebitwise_or() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f47(s1, s2);
+      s0 = peg$f48(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8620,7 +8764,7 @@ peg$parsebitwise_xor() {
 // @ts-ignore
         s5 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e85); }
+        if (peg$silentFails === 0) { peg$fail(peg$e86); }
       }
 // @ts-ignore
       if (s5 !== peg$FAILED) {
@@ -8667,7 +8811,7 @@ peg$parsebitwise_xor() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e85); }
+          if (peg$silentFails === 0) { peg$fail(peg$e86); }
         }
 // @ts-ignore
         if (s5 !== peg$FAILED) {
@@ -8699,7 +8843,7 @@ peg$parsebitwise_xor() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f48(s1, s2);
+      s0 = peg$f49(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8798,7 +8942,7 @@ peg$parsebitwise_and() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f49(s1, s2);
+      s0 = peg$f50(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -8840,7 +8984,7 @@ peg$parseadditive() {
 // @ts-ignore
         s5 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e86); }
+        if (peg$silentFails === 0) { peg$fail(peg$e87); }
       }
 // @ts-ignore
       if (s5 === peg$FAILED) {
@@ -8855,7 +8999,7 @@ peg$parseadditive() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e87); }
+          if (peg$silentFails === 0) { peg$fail(peg$e88); }
         }
       }
 // @ts-ignore
@@ -8903,7 +9047,7 @@ peg$parseadditive() {
 // @ts-ignore
           s5 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e86); }
+          if (peg$silentFails === 0) { peg$fail(peg$e87); }
         }
 // @ts-ignore
         if (s5 === peg$FAILED) {
@@ -8918,7 +9062,7 @@ peg$parseadditive() {
 // @ts-ignore
             s5 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e87); }
+            if (peg$silentFails === 0) { peg$fail(peg$e88); }
           }
         }
 // @ts-ignore
@@ -8951,7 +9095,7 @@ peg$parseadditive() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f50(s1, s2);
+      s0 = peg$f51(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -9050,7 +9194,7 @@ peg$parsemultiplicative() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f51(s1, s2);
+      s0 = peg$f52(s1, s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -9088,7 +9232,7 @@ peg$parsepower() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e88); }
+        if (peg$silentFails === 0) { peg$fail(peg$e89); }
       }
 // @ts-ignore
       if (s3 !== peg$FAILED) {
@@ -9101,7 +9245,7 @@ peg$parsepower() {
 // @ts-ignore
           peg$savedPos = s0;
 // @ts-ignore
-          s0 = peg$f52(s1, s5);
+          s0 = peg$f53(s1, s5);
 // @ts-ignore
         } else {
 // @ts-ignore
@@ -9152,7 +9296,7 @@ peg$parseunary() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e86); }
+      if (peg$silentFails === 0) { peg$fail(peg$e87); }
     }
 // @ts-ignore
     if (s1 === peg$FAILED) {
@@ -9167,7 +9311,7 @@ peg$parseunary() {
 // @ts-ignore
         s1 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e87); }
+        if (peg$silentFails === 0) { peg$fail(peg$e88); }
       }
     }
 // @ts-ignore
@@ -9181,7 +9325,7 @@ peg$parseunary() {
 // @ts-ignore
         peg$savedPos = s0;
 // @ts-ignore
-        s0 = peg$f53(s1, s3);
+        s0 = peg$f54(s1, s3);
 // @ts-ignore
       } else {
 // @ts-ignore
@@ -9261,7 +9405,7 @@ peg$parseprimary() {
 // @ts-ignore
             peg$savedPos = s0;
 // @ts-ignore
-            s0 = peg$f54(s4);
+            s0 = peg$f55(s4);
 // @ts-ignore
           } else {
 // @ts-ignore
@@ -9294,7 +9438,7 @@ peg$parseprimary() {
 // @ts-ignore
           peg$savedPos = s0;
 // @ts-ignore
-          s1 = peg$f55(s1);
+          s1 = peg$f56(s1);
         }
 // @ts-ignore
         s0 = s1;
@@ -9313,7 +9457,7 @@ peg$parseprimary() {
 // @ts-ignore
             s1 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e89); }
+            if (peg$silentFails === 0) { peg$fail(peg$e90); }
           }
 // @ts-ignore
           if (s1 === peg$FAILED) {
@@ -9328,7 +9472,7 @@ peg$parseprimary() {
 // @ts-ignore
               s1 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e90); }
+              if (peg$silentFails === 0) { peg$fail(peg$e91); }
             }
           }
 // @ts-ignore
@@ -9336,7 +9480,7 @@ peg$parseprimary() {
 // @ts-ignore
             peg$savedPos = s0;
 // @ts-ignore
-            s1 = peg$f56(s1);
+            s1 = peg$f57(s1);
           }
 // @ts-ignore
           s0 = s1;
@@ -9355,14 +9499,14 @@ peg$parseprimary() {
 // @ts-ignore
               s1 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e91); }
+              if (peg$silentFails === 0) { peg$fail(peg$e92); }
             }
 // @ts-ignore
             if (s1 !== peg$FAILED) {
 // @ts-ignore
               peg$savedPos = s0;
 // @ts-ignore
-              s1 = peg$f57(s1);
+              s1 = peg$f58(s1);
             }
 // @ts-ignore
             s0 = s1;
@@ -9377,7 +9521,7 @@ peg$parseprimary() {
 // @ts-ignore
                 peg$savedPos = s0;
 // @ts-ignore
-                s1 = peg$f58(s1);
+                s1 = peg$f59(s1);
               }
 // @ts-ignore
               s0 = s1;
@@ -9392,7 +9536,7 @@ peg$parseprimary() {
 // @ts-ignore
                   peg$savedPos = s0;
 // @ts-ignore
-                  s1 = peg$f59(s1);
+                  s1 = peg$f60(s1);
                 }
 // @ts-ignore
                 s0 = s1;
@@ -9401,22 +9545,336 @@ peg$parseprimary() {
 // @ts-ignore
                   s0 = peg$currPos;
 // @ts-ignore
-                  s1 = peg$parsearithmetic_symbol();
+                  s1 = peg$parseindexed_unknown_reference();
 // @ts-ignore
                   if (s1 !== peg$FAILED) {
 // @ts-ignore
                     peg$savedPos = s0;
 // @ts-ignore
-                    s1 = peg$f60(s1);
+                    s1 = peg$f61(s1);
                   }
 // @ts-ignore
                   s0 = s1;
+// @ts-ignore
+                  if (s0 === peg$FAILED) {
+// @ts-ignore
+                    s0 = peg$currPos;
+// @ts-ignore
+                    s1 = peg$parsearithmetic_symbol();
+// @ts-ignore
+                    if (s1 !== peg$FAILED) {
+// @ts-ignore
+                      peg$savedPos = s0;
+// @ts-ignore
+                      s1 = peg$f62(s1);
+                    }
+// @ts-ignore
+                    s0 = s1;
+                  }
                 }
               }
             }
           }
         }
       }
+    }
+
+// @ts-ignore
+    return s0;
+  }
+
+// @ts-ignore
+  function // @ts-ignore
+peg$parseindexed_unknown_reference() {
+// @ts-ignore
+    var s0, s1, s2, s3, s4, s5, s6, s7;
+
+// @ts-ignore
+    s0 = peg$currPos;
+// @ts-ignore
+    s1 = peg$currPos;
+// @ts-ignore
+    s2 = peg$currPos;
+// @ts-ignore
+    if (peg$r3.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+      s3 = input.charAt(peg$currPos);
+// @ts-ignore
+      peg$currPos++;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s3 = peg$FAILED;
+// @ts-ignore
+      if (peg$silentFails === 0) { peg$fail(peg$e93); }
+    }
+// @ts-ignore
+    if (s3 !== peg$FAILED) {
+// @ts-ignore
+      s4 = [];
+// @ts-ignore
+      if (peg$r4.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+        s5 = input.charAt(peg$currPos);
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s5 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e94); }
+      }
+// @ts-ignore
+      while (s5 !== peg$FAILED) {
+// @ts-ignore
+        s4.push(s5);
+// @ts-ignore
+        if (peg$r4.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+          s5 = input.charAt(peg$currPos);
+// @ts-ignore
+          peg$currPos++;
+// @ts-ignore
+        } else {
+// @ts-ignore
+          s5 = peg$FAILED;
+// @ts-ignore
+          if (peg$silentFails === 0) { peg$fail(peg$e94); }
+        }
+      }
+// @ts-ignore
+      s3 = [s3, s4];
+// @ts-ignore
+      s2 = s3;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s2;
+// @ts-ignore
+      s2 = peg$FAILED;
+    }
+// @ts-ignore
+    if (s2 !== peg$FAILED) {
+// @ts-ignore
+      s1 = input.substring(s1, peg$currPos);
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s1 = s2;
+    }
+// @ts-ignore
+    if (s1 !== peg$FAILED) {
+// @ts-ignore
+      s2 = peg$currPos;
+// @ts-ignore
+      s3 = [];
+// @ts-ignore
+      s4 = peg$currPos;
+// @ts-ignore
+      if (input.charCodeAt(peg$currPos) === 91) {
+// @ts-ignore
+        s5 = peg$c10;
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s5 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e25); }
+      }
+// @ts-ignore
+      if (s5 !== peg$FAILED) {
+// @ts-ignore
+        s6 = [];
+// @ts-ignore
+        if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+          s7 = input.charAt(peg$currPos);
+// @ts-ignore
+          peg$currPos++;
+// @ts-ignore
+        } else {
+// @ts-ignore
+          s7 = peg$FAILED;
+// @ts-ignore
+          if (peg$silentFails === 0) { peg$fail(peg$e77); }
+        }
+// @ts-ignore
+        while (s7 !== peg$FAILED) {
+// @ts-ignore
+          s6.push(s7);
+// @ts-ignore
+          if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+            s7 = input.charAt(peg$currPos);
+// @ts-ignore
+            peg$currPos++;
+// @ts-ignore
+          } else {
+// @ts-ignore
+            s7 = peg$FAILED;
+// @ts-ignore
+            if (peg$silentFails === 0) { peg$fail(peg$e77); }
+          }
+        }
+// @ts-ignore
+        if (input.charCodeAt(peg$currPos) === 93) {
+// @ts-ignore
+          s7 = peg$c11;
+// @ts-ignore
+          peg$currPos++;
+// @ts-ignore
+        } else {
+// @ts-ignore
+          s7 = peg$FAILED;
+// @ts-ignore
+          if (peg$silentFails === 0) { peg$fail(peg$e27); }
+        }
+// @ts-ignore
+        if (s7 !== peg$FAILED) {
+// @ts-ignore
+          s5 = [s5, s6, s7];
+// @ts-ignore
+          s4 = s5;
+// @ts-ignore
+        } else {
+// @ts-ignore
+          peg$currPos = s4;
+// @ts-ignore
+          s4 = peg$FAILED;
+        }
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s4;
+// @ts-ignore
+        s4 = peg$FAILED;
+      }
+// @ts-ignore
+      if (s4 !== peg$FAILED) {
+// @ts-ignore
+        while (s4 !== peg$FAILED) {
+// @ts-ignore
+          s3.push(s4);
+// @ts-ignore
+          s4 = peg$currPos;
+// @ts-ignore
+          if (input.charCodeAt(peg$currPos) === 91) {
+// @ts-ignore
+            s5 = peg$c10;
+// @ts-ignore
+            peg$currPos++;
+// @ts-ignore
+          } else {
+// @ts-ignore
+            s5 = peg$FAILED;
+// @ts-ignore
+            if (peg$silentFails === 0) { peg$fail(peg$e25); }
+          }
+// @ts-ignore
+          if (s5 !== peg$FAILED) {
+// @ts-ignore
+            s6 = [];
+// @ts-ignore
+            if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+              s7 = input.charAt(peg$currPos);
+// @ts-ignore
+              peg$currPos++;
+// @ts-ignore
+            } else {
+// @ts-ignore
+              s7 = peg$FAILED;
+// @ts-ignore
+              if (peg$silentFails === 0) { peg$fail(peg$e77); }
+            }
+// @ts-ignore
+            while (s7 !== peg$FAILED) {
+// @ts-ignore
+              s6.push(s7);
+// @ts-ignore
+              if (peg$r2.test(input.charAt(peg$currPos))) {
+// @ts-ignore
+                s7 = input.charAt(peg$currPos);
+// @ts-ignore
+                peg$currPos++;
+// @ts-ignore
+              } else {
+// @ts-ignore
+                s7 = peg$FAILED;
+// @ts-ignore
+                if (peg$silentFails === 0) { peg$fail(peg$e77); }
+              }
+            }
+// @ts-ignore
+            if (input.charCodeAt(peg$currPos) === 93) {
+// @ts-ignore
+              s7 = peg$c11;
+// @ts-ignore
+              peg$currPos++;
+// @ts-ignore
+            } else {
+// @ts-ignore
+              s7 = peg$FAILED;
+// @ts-ignore
+              if (peg$silentFails === 0) { peg$fail(peg$e27); }
+            }
+// @ts-ignore
+            if (s7 !== peg$FAILED) {
+// @ts-ignore
+              s5 = [s5, s6, s7];
+// @ts-ignore
+              s4 = s5;
+// @ts-ignore
+            } else {
+// @ts-ignore
+              peg$currPos = s4;
+// @ts-ignore
+              s4 = peg$FAILED;
+            }
+// @ts-ignore
+          } else {
+// @ts-ignore
+            peg$currPos = s4;
+// @ts-ignore
+            s4 = peg$FAILED;
+          }
+        }
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s3 = peg$FAILED;
+      }
+// @ts-ignore
+      if (s3 !== peg$FAILED) {
+// @ts-ignore
+        s2 = input.substring(s2, peg$currPos);
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s2 = s3;
+      }
+// @ts-ignore
+      if (s2 !== peg$FAILED) {
+// @ts-ignore
+        peg$savedPos = s0;
+// @ts-ignore
+        s0 = peg$f63(s1, s2);
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s0;
+// @ts-ignore
+        s0 = peg$FAILED;
+      }
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s0;
+// @ts-ignore
+      s0 = peg$FAILED;
     }
 
 // @ts-ignore
@@ -9444,7 +9902,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
       s2 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e92); }
+      if (peg$silentFails === 0) { peg$fail(peg$e95); }
     }
 // @ts-ignore
     if (s2 === peg$FAILED) {
@@ -9459,7 +9917,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
         s2 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e93); }
+        if (peg$silentFails === 0) { peg$fail(peg$e96); }
       }
 // @ts-ignore
       if (s2 === peg$FAILED) {
@@ -9474,7 +9932,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
           s2 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e94); }
+          if (peg$silentFails === 0) { peg$fail(peg$e97); }
         }
 // @ts-ignore
         if (s2 === peg$FAILED) {
@@ -9489,7 +9947,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
             s2 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e95); }
+            if (peg$silentFails === 0) { peg$fail(peg$e98); }
           }
 // @ts-ignore
           if (s2 === peg$FAILED) {
@@ -9504,7 +9962,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
               s2 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e96); }
+              if (peg$silentFails === 0) { peg$fail(peg$e99); }
             }
 // @ts-ignore
             if (s2 === peg$FAILED) {
@@ -9519,7 +9977,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                 s2 = peg$FAILED;
 // @ts-ignore
-                if (peg$silentFails === 0) { peg$fail(peg$e97); }
+                if (peg$silentFails === 0) { peg$fail(peg$e100); }
               }
 // @ts-ignore
               if (s2 === peg$FAILED) {
@@ -9534,7 +9992,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                   s2 = peg$FAILED;
 // @ts-ignore
-                  if (peg$silentFails === 0) { peg$fail(peg$e98); }
+                  if (peg$silentFails === 0) { peg$fail(peg$e101); }
                 }
 // @ts-ignore
                 if (s2 === peg$FAILED) {
@@ -9549,7 +10007,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                     s2 = peg$FAILED;
 // @ts-ignore
-                    if (peg$silentFails === 0) { peg$fail(peg$e99); }
+                    if (peg$silentFails === 0) { peg$fail(peg$e102); }
                   }
 // @ts-ignore
                   if (s2 === peg$FAILED) {
@@ -9564,7 +10022,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                       s2 = peg$FAILED;
 // @ts-ignore
-                      if (peg$silentFails === 0) { peg$fail(peg$e100); }
+                      if (peg$silentFails === 0) { peg$fail(peg$e103); }
                     }
 // @ts-ignore
                     if (s2 === peg$FAILED) {
@@ -9579,7 +10037,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                         s2 = peg$FAILED;
 // @ts-ignore
-                        if (peg$silentFails === 0) { peg$fail(peg$e101); }
+                        if (peg$silentFails === 0) { peg$fail(peg$e104); }
                       }
 // @ts-ignore
                       if (s2 === peg$FAILED) {
@@ -9594,7 +10052,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                           s2 = peg$FAILED;
 // @ts-ignore
-                          if (peg$silentFails === 0) { peg$fail(peg$e102); }
+                          if (peg$silentFails === 0) { peg$fail(peg$e105); }
                         }
 // @ts-ignore
                         if (s2 === peg$FAILED) {
@@ -9609,7 +10067,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                             s2 = peg$FAILED;
 // @ts-ignore
-                            if (peg$silentFails === 0) { peg$fail(peg$e103); }
+                            if (peg$silentFails === 0) { peg$fail(peg$e106); }
                           }
 // @ts-ignore
                           if (s2 === peg$FAILED) {
@@ -9624,7 +10082,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                               s2 = peg$FAILED;
 // @ts-ignore
-                              if (peg$silentFails === 0) { peg$fail(peg$e104); }
+                              if (peg$silentFails === 0) { peg$fail(peg$e107); }
                             }
 // @ts-ignore
                             if (s2 === peg$FAILED) {
@@ -9639,7 +10097,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                 s2 = peg$FAILED;
 // @ts-ignore
-                                if (peg$silentFails === 0) { peg$fail(peg$e105); }
+                                if (peg$silentFails === 0) { peg$fail(peg$e108); }
                               }
 // @ts-ignore
                               if (s2 === peg$FAILED) {
@@ -9654,7 +10112,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                   s2 = peg$FAILED;
 // @ts-ignore
-                                  if (peg$silentFails === 0) { peg$fail(peg$e106); }
+                                  if (peg$silentFails === 0) { peg$fail(peg$e109); }
                                 }
 // @ts-ignore
                                 if (s2 === peg$FAILED) {
@@ -9669,7 +10127,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                     s2 = peg$FAILED;
 // @ts-ignore
-                                    if (peg$silentFails === 0) { peg$fail(peg$e107); }
+                                    if (peg$silentFails === 0) { peg$fail(peg$e110); }
                                   }
 // @ts-ignore
                                   if (s2 === peg$FAILED) {
@@ -9684,7 +10142,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                       s2 = peg$FAILED;
 // @ts-ignore
-                                      if (peg$silentFails === 0) { peg$fail(peg$e108); }
+                                      if (peg$silentFails === 0) { peg$fail(peg$e111); }
                                     }
 // @ts-ignore
                                     if (s2 === peg$FAILED) {
@@ -9699,7 +10157,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                         s2 = peg$FAILED;
 // @ts-ignore
-                                        if (peg$silentFails === 0) { peg$fail(peg$e109); }
+                                        if (peg$silentFails === 0) { peg$fail(peg$e112); }
                                       }
 // @ts-ignore
                                       if (s2 === peg$FAILED) {
@@ -9714,7 +10172,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                           s2 = peg$FAILED;
 // @ts-ignore
-                                          if (peg$silentFails === 0) { peg$fail(peg$e110); }
+                                          if (peg$silentFails === 0) { peg$fail(peg$e113); }
                                         }
 // @ts-ignore
                                         if (s2 === peg$FAILED) {
@@ -9729,7 +10187,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                             s2 = peg$FAILED;
 // @ts-ignore
-                                            if (peg$silentFails === 0) { peg$fail(peg$e111); }
+                                            if (peg$silentFails === 0) { peg$fail(peg$e114); }
                                           }
 // @ts-ignore
                                           if (s2 === peg$FAILED) {
@@ -9744,7 +10202,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                               s2 = peg$FAILED;
 // @ts-ignore
-                                              if (peg$silentFails === 0) { peg$fail(peg$e112); }
+                                              if (peg$silentFails === 0) { peg$fail(peg$e115); }
                                             }
 // @ts-ignore
                                             if (s2 === peg$FAILED) {
@@ -9759,7 +10217,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                 s2 = peg$FAILED;
 // @ts-ignore
-                                                if (peg$silentFails === 0) { peg$fail(peg$e113); }
+                                                if (peg$silentFails === 0) { peg$fail(peg$e116); }
                                               }
 // @ts-ignore
                                               if (s2 === peg$FAILED) {
@@ -9774,7 +10232,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                   s2 = peg$FAILED;
 // @ts-ignore
-                                                  if (peg$silentFails === 0) { peg$fail(peg$e114); }
+                                                  if (peg$silentFails === 0) { peg$fail(peg$e117); }
                                                 }
 // @ts-ignore
                                                 if (s2 === peg$FAILED) {
@@ -9789,7 +10247,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                     s2 = peg$FAILED;
 // @ts-ignore
-                                                    if (peg$silentFails === 0) { peg$fail(peg$e115); }
+                                                    if (peg$silentFails === 0) { peg$fail(peg$e118); }
                                                   }
 // @ts-ignore
                                                   if (s2 === peg$FAILED) {
@@ -9804,7 +10262,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                       s2 = peg$FAILED;
 // @ts-ignore
-                                                      if (peg$silentFails === 0) { peg$fail(peg$e116); }
+                                                      if (peg$silentFails === 0) { peg$fail(peg$e119); }
                                                     }
 // @ts-ignore
                                                     if (s2 === peg$FAILED) {
@@ -9819,7 +10277,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                         s2 = peg$FAILED;
 // @ts-ignore
-                                                        if (peg$silentFails === 0) { peg$fail(peg$e117); }
+                                                        if (peg$silentFails === 0) { peg$fail(peg$e120); }
                                                       }
 // @ts-ignore
                                                       if (s2 === peg$FAILED) {
@@ -9834,7 +10292,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                           s2 = peg$FAILED;
 // @ts-ignore
-                                                          if (peg$silentFails === 0) { peg$fail(peg$e118); }
+                                                          if (peg$silentFails === 0) { peg$fail(peg$e121); }
                                                         }
 // @ts-ignore
                                                         if (s2 === peg$FAILED) {
@@ -9849,7 +10307,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                                                             s2 = peg$FAILED;
 // @ts-ignore
-                                                            if (peg$silentFails === 0) { peg$fail(peg$e119); }
+                                                            if (peg$silentFails === 0) { peg$fail(peg$e122); }
                                                           }
                                                         }
                                                       }
@@ -9931,7 +10389,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
             s10 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e120); }
+            if (peg$silentFails === 0) { peg$fail(peg$e123); }
           }
 // @ts-ignore
           if (s10 !== peg$FAILED) {
@@ -9944,7 +10402,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
               peg$savedPos = s8;
 // @ts-ignore
-              s8 = peg$f61(s1, s6, s12);
+              s8 = peg$f64(s1, s6, s12);
 // @ts-ignore
             } else {
 // @ts-ignore
@@ -9978,7 +10436,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
               s10 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e120); }
+              if (peg$silentFails === 0) { peg$fail(peg$e123); }
             }
 // @ts-ignore
             if (s10 !== peg$FAILED) {
@@ -9991,7 +10449,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
                 peg$savedPos = s8;
 // @ts-ignore
-                s8 = peg$f61(s1, s6, s12);
+                s8 = peg$f64(s1, s6, s12);
 // @ts-ignore
               } else {
 // @ts-ignore
@@ -10010,7 +10468,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
           peg$savedPos = s5;
 // @ts-ignore
-          s5 = peg$f62(s1, s6, s7);
+          s5 = peg$f65(s1, s6, s7);
 // @ts-ignore
         } else {
 // @ts-ignore
@@ -10043,7 +10501,7 @@ peg$parsearithmetic_function() {
 // @ts-ignore
           peg$savedPos = s0;
 // @ts-ignore
-          s0 = peg$f63(s1, s5);
+          s0 = peg$f66(s1, s5);
 // @ts-ignore
         } else {
 // @ts-ignore
@@ -10089,7 +10547,7 @@ peg$parsearithmetic_symbol() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e121); }
+      if (peg$silentFails === 0) { peg$fail(peg$e124); }
     }
 // @ts-ignore
     if (s1 === peg$FAILED) {
@@ -10104,7 +10562,7 @@ peg$parsearithmetic_symbol() {
 // @ts-ignore
         s1 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e122); }
+        if (peg$silentFails === 0) { peg$fail(peg$e125); }
       }
     }
 // @ts-ignore
@@ -10116,7 +10574,7 @@ peg$parsearithmetic_symbol() {
 // @ts-ignore
         peg$savedPos = s0;
 // @ts-ignore
-        s0 = peg$f64(s1, s2);
+        s0 = peg$f67(s1, s2);
 // @ts-ignore
       } else {
 // @ts-ignore
@@ -10155,162 +10613,6 @@ peg$parsekeyword_or() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e123); }
-    }
-// @ts-ignore
-    if (s1 !== peg$FAILED) {
-// @ts-ignore
-      s2 = peg$currPos;
-// @ts-ignore
-      peg$silentFails++;
-// @ts-ignore
-      if (peg$r2.test(input.charAt(peg$currPos))) {
-// @ts-ignore
-        s3 = input.charAt(peg$currPos);
-// @ts-ignore
-        peg$currPos++;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        s3 = peg$FAILED;
-// @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e124); }
-      }
-// @ts-ignore
-      peg$silentFails--;
-// @ts-ignore
-      if (s3 === peg$FAILED) {
-// @ts-ignore
-        s2 = undefined;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s2;
-// @ts-ignore
-        s2 = peg$FAILED;
-      }
-// @ts-ignore
-      if (s2 !== peg$FAILED) {
-// @ts-ignore
-        peg$savedPos = s0;
-// @ts-ignore
-        s0 = peg$f65();
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s0;
-// @ts-ignore
-        s0 = peg$FAILED;
-      }
-// @ts-ignore
-    } else {
-// @ts-ignore
-      peg$currPos = s0;
-// @ts-ignore
-      s0 = peg$FAILED;
-    }
-
-// @ts-ignore
-    return s0;
-  }
-
-// @ts-ignore
-  function // @ts-ignore
-peg$parsekeyword_xor() {
-// @ts-ignore
-    var s0, s1, s2, s3;
-
-// @ts-ignore
-    s0 = peg$currPos;
-// @ts-ignore
-    if (input.substr(peg$currPos, 3) === peg$c93) {
-// @ts-ignore
-      s1 = peg$c93;
-// @ts-ignore
-      peg$currPos += 3;
-// @ts-ignore
-    } else {
-// @ts-ignore
-      s1 = peg$FAILED;
-// @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e125); }
-    }
-// @ts-ignore
-    if (s1 !== peg$FAILED) {
-// @ts-ignore
-      s2 = peg$currPos;
-// @ts-ignore
-      peg$silentFails++;
-// @ts-ignore
-      if (peg$r2.test(input.charAt(peg$currPos))) {
-// @ts-ignore
-        s3 = input.charAt(peg$currPos);
-// @ts-ignore
-        peg$currPos++;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        s3 = peg$FAILED;
-// @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e124); }
-      }
-// @ts-ignore
-      peg$silentFails--;
-// @ts-ignore
-      if (s3 === peg$FAILED) {
-// @ts-ignore
-        s2 = undefined;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s2;
-// @ts-ignore
-        s2 = peg$FAILED;
-      }
-// @ts-ignore
-      if (s2 !== peg$FAILED) {
-// @ts-ignore
-        peg$savedPos = s0;
-// @ts-ignore
-        s0 = peg$f66();
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s0;
-// @ts-ignore
-        s0 = peg$FAILED;
-      }
-// @ts-ignore
-    } else {
-// @ts-ignore
-      peg$currPos = s0;
-// @ts-ignore
-      s0 = peg$FAILED;
-    }
-
-// @ts-ignore
-    return s0;
-  }
-
-// @ts-ignore
-  function // @ts-ignore
-peg$parsekeyword_and() {
-// @ts-ignore
-    var s0, s1, s2, s3;
-
-// @ts-ignore
-    s0 = peg$currPos;
-// @ts-ignore
-    if (input.substr(peg$currPos, 3) === peg$c94) {
-// @ts-ignore
-      s1 = peg$c94;
-// @ts-ignore
-      peg$currPos += 3;
-// @ts-ignore
-    } else {
-// @ts-ignore
-      s1 = peg$FAILED;
-// @ts-ignore
       if (peg$silentFails === 0) { peg$fail(peg$e126); }
     }
 // @ts-ignore
@@ -10320,7 +10622,7 @@ peg$parsekeyword_and() {
 // @ts-ignore
       peg$silentFails++;
 // @ts-ignore
-      if (peg$r2.test(input.charAt(peg$currPos))) {
+      if (peg$r5.test(input.charAt(peg$currPos))) {
 // @ts-ignore
         s3 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -10330,85 +10632,7 @@ peg$parsekeyword_and() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e124); }
-      }
-// @ts-ignore
-      peg$silentFails--;
-// @ts-ignore
-      if (s3 === peg$FAILED) {
-// @ts-ignore
-        s2 = undefined;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s2;
-// @ts-ignore
-        s2 = peg$FAILED;
-      }
-// @ts-ignore
-      if (s2 !== peg$FAILED) {
-// @ts-ignore
-        peg$savedPos = s0;
-// @ts-ignore
-        s0 = peg$f67();
-// @ts-ignore
-      } else {
-// @ts-ignore
-        peg$currPos = s0;
-// @ts-ignore
-        s0 = peg$FAILED;
-      }
-// @ts-ignore
-    } else {
-// @ts-ignore
-      peg$currPos = s0;
-// @ts-ignore
-      s0 = peg$FAILED;
-    }
-
-// @ts-ignore
-    return s0;
-  }
-
-// @ts-ignore
-  function // @ts-ignore
-peg$parsekeyword_mod() {
-// @ts-ignore
-    var s0, s1, s2, s3;
-
-// @ts-ignore
-    s0 = peg$currPos;
-// @ts-ignore
-    if (input.substr(peg$currPos, 3) === peg$c95) {
-// @ts-ignore
-      s1 = peg$c95;
-// @ts-ignore
-      peg$currPos += 3;
-// @ts-ignore
-    } else {
-// @ts-ignore
-      s1 = peg$FAILED;
-// @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e127); }
-    }
-// @ts-ignore
-    if (s1 !== peg$FAILED) {
-// @ts-ignore
-      s2 = peg$currPos;
-// @ts-ignore
-      peg$silentFails++;
-// @ts-ignore
-      if (peg$r2.test(input.charAt(peg$currPos))) {
-// @ts-ignore
-        s3 = input.charAt(peg$currPos);
-// @ts-ignore
-        peg$currPos++;
-// @ts-ignore
-      } else {
-// @ts-ignore
-        s3 = peg$FAILED;
-// @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e124); }
+        if (peg$silentFails === 0) { peg$fail(peg$e127); }
       }
 // @ts-ignore
       peg$silentFails--;
@@ -10450,18 +10674,18 @@ peg$parsekeyword_mod() {
 
 // @ts-ignore
   function // @ts-ignore
-peg$parsebitwise_or_operator() {
+peg$parsekeyword_xor() {
 // @ts-ignore
     var s0, s1, s2, s3;
 
 // @ts-ignore
     s0 = peg$currPos;
 // @ts-ignore
-    if (input.charCodeAt(peg$currPos) === 124) {
+    if (input.substr(peg$currPos, 3) === peg$c93) {
 // @ts-ignore
-      s1 = peg$c96;
+      s1 = peg$c93;
 // @ts-ignore
-      peg$currPos++;
+      peg$currPos += 3;
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -10476,9 +10700,9 @@ peg$parsebitwise_or_operator() {
 // @ts-ignore
       peg$silentFails++;
 // @ts-ignore
-      if (input.charCodeAt(peg$currPos) === 124) {
+      if (peg$r5.test(input.charAt(peg$currPos))) {
 // @ts-ignore
-        s3 = peg$c96;
+        s3 = input.charAt(peg$currPos);
 // @ts-ignore
         peg$currPos++;
 // @ts-ignore
@@ -10486,7 +10710,7 @@ peg$parsebitwise_or_operator() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e128); }
+        if (peg$silentFails === 0) { peg$fail(peg$e127); }
       }
 // @ts-ignore
       peg$silentFails--;
@@ -10528,18 +10752,18 @@ peg$parsebitwise_or_operator() {
 
 // @ts-ignore
   function // @ts-ignore
-peg$parsebitwise_and_operator() {
+peg$parsekeyword_and() {
 // @ts-ignore
     var s0, s1, s2, s3;
 
 // @ts-ignore
     s0 = peg$currPos;
 // @ts-ignore
-    if (input.charCodeAt(peg$currPos) === 38) {
+    if (input.substr(peg$currPos, 3) === peg$c94) {
 // @ts-ignore
-      s1 = peg$c97;
+      s1 = peg$c94;
 // @ts-ignore
-      peg$currPos++;
+      peg$currPos += 3;
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -10554,9 +10778,9 @@ peg$parsebitwise_and_operator() {
 // @ts-ignore
       peg$silentFails++;
 // @ts-ignore
-      if (input.charCodeAt(peg$currPos) === 38) {
+      if (peg$r5.test(input.charAt(peg$currPos))) {
 // @ts-ignore
-        s3 = peg$c97;
+        s3 = input.charAt(peg$currPos);
 // @ts-ignore
         peg$currPos++;
 // @ts-ignore
@@ -10564,7 +10788,7 @@ peg$parsebitwise_and_operator() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e129); }
+        if (peg$silentFails === 0) { peg$fail(peg$e127); }
       }
 // @ts-ignore
       peg$silentFails--;
@@ -10606,18 +10830,18 @@ peg$parsebitwise_and_operator() {
 
 // @ts-ignore
   function // @ts-ignore
-peg$parsemultiplicative_operator() {
+peg$parsekeyword_mod() {
 // @ts-ignore
     var s0, s1, s2, s3;
 
 // @ts-ignore
     s0 = peg$currPos;
 // @ts-ignore
-    if (input.charCodeAt(peg$currPos) === 42) {
+    if (input.substr(peg$currPos, 3) === peg$c95) {
 // @ts-ignore
-      s1 = peg$c98;
+      s1 = peg$c95;
 // @ts-ignore
-      peg$currPos++;
+      peg$currPos += 3;
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -10632,9 +10856,9 @@ peg$parsemultiplicative_operator() {
 // @ts-ignore
       peg$silentFails++;
 // @ts-ignore
-      if (input.charCodeAt(peg$currPos) === 42) {
+      if (peg$r5.test(input.charAt(peg$currPos))) {
 // @ts-ignore
-        s3 = peg$c98;
+        s3 = input.charAt(peg$currPos);
 // @ts-ignore
         peg$currPos++;
 // @ts-ignore
@@ -10642,7 +10866,7 @@ peg$parsemultiplicative_operator() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e130); }
+        if (peg$silentFails === 0) { peg$fail(peg$e127); }
       }
 // @ts-ignore
       peg$silentFails--;
@@ -10663,6 +10887,240 @@ peg$parsemultiplicative_operator() {
         peg$savedPos = s0;
 // @ts-ignore
         s0 = peg$f71();
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s0;
+// @ts-ignore
+        s0 = peg$FAILED;
+      }
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s0;
+// @ts-ignore
+      s0 = peg$FAILED;
+    }
+
+// @ts-ignore
+    return s0;
+  }
+
+// @ts-ignore
+  function // @ts-ignore
+peg$parsebitwise_or_operator() {
+// @ts-ignore
+    var s0, s1, s2, s3;
+
+// @ts-ignore
+    s0 = peg$currPos;
+// @ts-ignore
+    if (input.charCodeAt(peg$currPos) === 124) {
+// @ts-ignore
+      s1 = peg$c96;
+// @ts-ignore
+      peg$currPos++;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s1 = peg$FAILED;
+// @ts-ignore
+      if (peg$silentFails === 0) { peg$fail(peg$e131); }
+    }
+// @ts-ignore
+    if (s1 !== peg$FAILED) {
+// @ts-ignore
+      s2 = peg$currPos;
+// @ts-ignore
+      peg$silentFails++;
+// @ts-ignore
+      if (input.charCodeAt(peg$currPos) === 124) {
+// @ts-ignore
+        s3 = peg$c96;
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s3 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e131); }
+      }
+// @ts-ignore
+      peg$silentFails--;
+// @ts-ignore
+      if (s3 === peg$FAILED) {
+// @ts-ignore
+        s2 = undefined;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s2;
+// @ts-ignore
+        s2 = peg$FAILED;
+      }
+// @ts-ignore
+      if (s2 !== peg$FAILED) {
+// @ts-ignore
+        peg$savedPos = s0;
+// @ts-ignore
+        s0 = peg$f72();
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s0;
+// @ts-ignore
+        s0 = peg$FAILED;
+      }
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s0;
+// @ts-ignore
+      s0 = peg$FAILED;
+    }
+
+// @ts-ignore
+    return s0;
+  }
+
+// @ts-ignore
+  function // @ts-ignore
+peg$parsebitwise_and_operator() {
+// @ts-ignore
+    var s0, s1, s2, s3;
+
+// @ts-ignore
+    s0 = peg$currPos;
+// @ts-ignore
+    if (input.charCodeAt(peg$currPos) === 38) {
+// @ts-ignore
+      s1 = peg$c97;
+// @ts-ignore
+      peg$currPos++;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s1 = peg$FAILED;
+// @ts-ignore
+      if (peg$silentFails === 0) { peg$fail(peg$e132); }
+    }
+// @ts-ignore
+    if (s1 !== peg$FAILED) {
+// @ts-ignore
+      s2 = peg$currPos;
+// @ts-ignore
+      peg$silentFails++;
+// @ts-ignore
+      if (input.charCodeAt(peg$currPos) === 38) {
+// @ts-ignore
+        s3 = peg$c97;
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s3 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e132); }
+      }
+// @ts-ignore
+      peg$silentFails--;
+// @ts-ignore
+      if (s3 === peg$FAILED) {
+// @ts-ignore
+        s2 = undefined;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s2;
+// @ts-ignore
+        s2 = peg$FAILED;
+      }
+// @ts-ignore
+      if (s2 !== peg$FAILED) {
+// @ts-ignore
+        peg$savedPos = s0;
+// @ts-ignore
+        s0 = peg$f73();
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s0;
+// @ts-ignore
+        s0 = peg$FAILED;
+      }
+// @ts-ignore
+    } else {
+// @ts-ignore
+      peg$currPos = s0;
+// @ts-ignore
+      s0 = peg$FAILED;
+    }
+
+// @ts-ignore
+    return s0;
+  }
+
+// @ts-ignore
+  function // @ts-ignore
+peg$parsemultiplicative_operator() {
+// @ts-ignore
+    var s0, s1, s2, s3;
+
+// @ts-ignore
+    s0 = peg$currPos;
+// @ts-ignore
+    if (input.charCodeAt(peg$currPos) === 42) {
+// @ts-ignore
+      s1 = peg$c98;
+// @ts-ignore
+      peg$currPos++;
+// @ts-ignore
+    } else {
+// @ts-ignore
+      s1 = peg$FAILED;
+// @ts-ignore
+      if (peg$silentFails === 0) { peg$fail(peg$e133); }
+    }
+// @ts-ignore
+    if (s1 !== peg$FAILED) {
+// @ts-ignore
+      s2 = peg$currPos;
+// @ts-ignore
+      peg$silentFails++;
+// @ts-ignore
+      if (input.charCodeAt(peg$currPos) === 42) {
+// @ts-ignore
+        s3 = peg$c98;
+// @ts-ignore
+        peg$currPos++;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        s3 = peg$FAILED;
+// @ts-ignore
+        if (peg$silentFails === 0) { peg$fail(peg$e133); }
+      }
+// @ts-ignore
+      peg$silentFails--;
+// @ts-ignore
+      if (s3 === peg$FAILED) {
+// @ts-ignore
+        s2 = undefined;
+// @ts-ignore
+      } else {
+// @ts-ignore
+        peg$currPos = s2;
+// @ts-ignore
+        s2 = peg$FAILED;
+      }
+// @ts-ignore
+      if (s2 !== peg$FAILED) {
+// @ts-ignore
+        peg$savedPos = s0;
+// @ts-ignore
+        s0 = peg$f74();
 // @ts-ignore
       } else {
 // @ts-ignore
@@ -10699,7 +11157,7 @@ peg$parsemultiplicative_operator() {
 // @ts-ignore
         peg$savedPos = s0;
 // @ts-ignore
-        s1 = peg$f72();
+        s1 = peg$f75();
       }
 // @ts-ignore
       s0 = s1;
@@ -10792,7 +11250,7 @@ peg$parselabel() {
 // @ts-ignore
         peg$savedPos = s0;
 // @ts-ignore
-        s0 = peg$f73(s2);
+        s0 = peg$f76(s2);
 // @ts-ignore
       } else {
 // @ts-ignore
@@ -10831,7 +11289,7 @@ peg$parsedata_type() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e131); }
+      if (peg$silentFails === 0) { peg$fail(peg$e134); }
     }
 // @ts-ignore
     if (s1 === peg$FAILED) {
@@ -10846,7 +11304,7 @@ peg$parsedata_type() {
 // @ts-ignore
         s1 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e132); }
+        if (peg$silentFails === 0) { peg$fail(peg$e135); }
       }
 // @ts-ignore
       if (s1 === peg$FAILED) {
@@ -10861,7 +11319,7 @@ peg$parsedata_type() {
 // @ts-ignore
           s1 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e133); }
+          if (peg$silentFails === 0) { peg$fail(peg$e136); }
         }
 // @ts-ignore
         if (s1 === peg$FAILED) {
@@ -10876,7 +11334,7 @@ peg$parsedata_type() {
 // @ts-ignore
             s1 = peg$FAILED;
 // @ts-ignore
-            if (peg$silentFails === 0) { peg$fail(peg$e134); }
+            if (peg$silentFails === 0) { peg$fail(peg$e137); }
           }
 // @ts-ignore
           if (s1 === peg$FAILED) {
@@ -10891,7 +11349,7 @@ peg$parsedata_type() {
 // @ts-ignore
               s1 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e135); }
+              if (peg$silentFails === 0) { peg$fail(peg$e138); }
             }
 // @ts-ignore
             if (s1 === peg$FAILED) {
@@ -10906,7 +11364,7 @@ peg$parsedata_type() {
 // @ts-ignore
                 s1 = peg$FAILED;
 // @ts-ignore
-                if (peg$silentFails === 0) { peg$fail(peg$e136); }
+                if (peg$silentFails === 0) { peg$fail(peg$e139); }
               }
 // @ts-ignore
               if (s1 === peg$FAILED) {
@@ -10921,7 +11379,7 @@ peg$parsedata_type() {
 // @ts-ignore
                   s1 = peg$FAILED;
 // @ts-ignore
-                  if (peg$silentFails === 0) { peg$fail(peg$e137); }
+                  if (peg$silentFails === 0) { peg$fail(peg$e140); }
                 }
 // @ts-ignore
                 if (s1 === peg$FAILED) {
@@ -10936,7 +11394,7 @@ peg$parsedata_type() {
 // @ts-ignore
                     s1 = peg$FAILED;
 // @ts-ignore
-                    if (peg$silentFails === 0) { peg$fail(peg$e138); }
+                    if (peg$silentFails === 0) { peg$fail(peg$e141); }
                   }
 // @ts-ignore
                   if (s1 === peg$FAILED) {
@@ -10953,7 +11411,7 @@ peg$parsedata_type() {
 // @ts-ignore
                       s2 = peg$FAILED;
 // @ts-ignore
-                      if (peg$silentFails === 0) { peg$fail(peg$e139); }
+                      if (peg$silentFails === 0) { peg$fail(peg$e142); }
                     }
 // @ts-ignore
                     if (s2 !== peg$FAILED) {
@@ -10970,12 +11428,12 @@ peg$parsedata_type() {
 // @ts-ignore
                         s4 = peg$FAILED;
 // @ts-ignore
-                        if (peg$silentFails === 0) { peg$fail(peg$e140); }
+                        if (peg$silentFails === 0) { peg$fail(peg$e143); }
                       }
 // @ts-ignore
                       if (s4 !== peg$FAILED) {
 // @ts-ignore
-                        if (peg$r3.test(input.charAt(peg$currPos))) {
+                        if (peg$r6.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                           s5 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -10985,7 +11443,7 @@ peg$parsedata_type() {
 // @ts-ignore
                           s5 = peg$FAILED;
 // @ts-ignore
-                          if (peg$silentFails === 0) { peg$fail(peg$e141); }
+                          if (peg$silentFails === 0) { peg$fail(peg$e144); }
                         }
 // @ts-ignore
                         if (s5 !== peg$FAILED) {
@@ -11022,12 +11480,12 @@ peg$parsedata_type() {
 // @ts-ignore
                           s4 = peg$FAILED;
 // @ts-ignore
-                          if (peg$silentFails === 0) { peg$fail(peg$e142); }
+                          if (peg$silentFails === 0) { peg$fail(peg$e145); }
                         }
 // @ts-ignore
                         if (s4 !== peg$FAILED) {
 // @ts-ignore
-                          if (peg$r4.test(input.charAt(peg$currPos))) {
+                          if (peg$r7.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                             s5 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11037,12 +11495,12 @@ peg$parsedata_type() {
 // @ts-ignore
                             s5 = peg$FAILED;
 // @ts-ignore
-                            if (peg$silentFails === 0) { peg$fail(peg$e143); }
+                            if (peg$silentFails === 0) { peg$fail(peg$e146); }
                           }
 // @ts-ignore
                           if (s5 !== peg$FAILED) {
 // @ts-ignore
-                            if (peg$r5.test(input.charAt(peg$currPos))) {
+                            if (peg$r8.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                               s6 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11052,7 +11510,7 @@ peg$parsedata_type() {
 // @ts-ignore
                               s6 = peg$FAILED;
 // @ts-ignore
-                              if (peg$silentFails === 0) { peg$fail(peg$e144); }
+                              if (peg$silentFails === 0) { peg$fail(peg$e147); }
                             }
 // @ts-ignore
                             if (s6 !== peg$FAILED) {
@@ -11086,7 +11544,7 @@ peg$parsedata_type() {
 // @ts-ignore
                           s3 = peg$currPos;
 // @ts-ignore
-                          if (peg$r6.test(input.charAt(peg$currPos))) {
+                          if (peg$r9.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                             s4 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11096,12 +11554,12 @@ peg$parsedata_type() {
 // @ts-ignore
                             s4 = peg$FAILED;
 // @ts-ignore
-                            if (peg$silentFails === 0) { peg$fail(peg$e145); }
+                            if (peg$silentFails === 0) { peg$fail(peg$e148); }
                           }
 // @ts-ignore
                           if (s4 !== peg$FAILED) {
 // @ts-ignore
-                            if (peg$r5.test(input.charAt(peg$currPos))) {
+                            if (peg$r8.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                               s5 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11111,7 +11569,7 @@ peg$parsedata_type() {
 // @ts-ignore
                               s5 = peg$FAILED;
 // @ts-ignore
-                              if (peg$silentFails === 0) { peg$fail(peg$e144); }
+                              if (peg$silentFails === 0) { peg$fail(peg$e147); }
                             }
 // @ts-ignore
                             if (s5 !== peg$FAILED) {
@@ -11136,7 +11594,7 @@ peg$parsedata_type() {
 // @ts-ignore
                           if (s3 === peg$FAILED) {
 // @ts-ignore
-                            if (peg$r5.test(input.charAt(peg$currPos))) {
+                            if (peg$r8.test(input.charAt(peg$currPos))) {
 // @ts-ignore
                               s3 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11146,7 +11604,7 @@ peg$parsedata_type() {
 // @ts-ignore
                               s3 = peg$FAILED;
 // @ts-ignore
-                              if (peg$silentFails === 0) { peg$fail(peg$e144); }
+                              if (peg$silentFails === 0) { peg$fail(peg$e147); }
                             }
                           }
                         }
@@ -11238,7 +11696,7 @@ peg$parsevar_dec_name() {
 // @ts-ignore
       s3 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e146); }
+      if (peg$silentFails === 0) { peg$fail(peg$e149); }
     }
 // @ts-ignore
     if (s3 !== peg$FAILED) {
@@ -11268,7 +11726,7 @@ peg$parsevar_dec_name() {
 // @ts-ignore
           s4 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e147); }
+          if (peg$silentFails === 0) { peg$fail(peg$e150); }
         }
 // @ts-ignore
         if (s4 === peg$FAILED) {
@@ -11298,7 +11756,7 @@ peg$parsevar_dec_name() {
 // @ts-ignore
               s4 = peg$FAILED;
 // @ts-ignore
-              if (peg$silentFails === 0) { peg$fail(peg$e148); }
+              if (peg$silentFails === 0) { peg$fail(peg$e151); }
             }
           }
         }
@@ -11398,7 +11856,7 @@ peg$parsevar_name() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s1 = peg$f74();
+      s1 = peg$f77();
     }
 // @ts-ignore
     s0 = s1;
@@ -11470,7 +11928,7 @@ peg$parsegrayspace() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e149); }
+      if (peg$silentFails === 0) { peg$fail(peg$e152); }
     }
 
 // @ts-ignore
@@ -11565,7 +12023,7 @@ peg$parsegrayspaces() {
 // @ts-ignore
     s1 = peg$FAILED;
 // @ts-ignore
-    if (peg$silentFails === 0) { peg$fail(peg$e150); }
+    if (peg$silentFails === 0) { peg$fail(peg$e153); }
 
 // @ts-ignore
     return s0;
@@ -11636,7 +12094,7 @@ peg$parsegrayline() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e151); }
+      if (peg$silentFails === 0) { peg$fail(peg$e154); }
     }
 
 // @ts-ignore
@@ -11665,7 +12123,7 @@ peg$parsecomment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e152); }
+      if (peg$silentFails === 0) { peg$fail(peg$e155); }
     }
 
 // @ts-ignore
@@ -11694,7 +12152,7 @@ peg$parseline_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e153); }
+      if (peg$silentFails === 0) { peg$fail(peg$e156); }
     }
 
 // @ts-ignore
@@ -11722,7 +12180,7 @@ peg$parseparen_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e155); }
+      if (peg$silentFails === 0) { peg$fail(peg$e158); }
     }
 // @ts-ignore
     if (s1 !== peg$FAILED) {
@@ -11731,7 +12189,7 @@ peg$parseparen_comment() {
 // @ts-ignore
       s3 = [];
 // @ts-ignore
-      if (peg$r7.test(input.charAt(peg$currPos))) {
+      if (peg$r10.test(input.charAt(peg$currPos))) {
 // @ts-ignore
         s4 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11741,14 +12199,14 @@ peg$parseparen_comment() {
 // @ts-ignore
         s4 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e156); }
+        if (peg$silentFails === 0) { peg$fail(peg$e159); }
       }
 // @ts-ignore
       while (s4 !== peg$FAILED) {
 // @ts-ignore
         s3.push(s4);
 // @ts-ignore
-        if (peg$r7.test(input.charAt(peg$currPos))) {
+        if (peg$r10.test(input.charAt(peg$currPos))) {
 // @ts-ignore
           s4 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11758,7 +12216,7 @@ peg$parseparen_comment() {
 // @ts-ignore
           s4 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e156); }
+          if (peg$silentFails === 0) { peg$fail(peg$e159); }
         }
       }
 // @ts-ignore
@@ -11774,7 +12232,7 @@ peg$parseparen_comment() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e157); }
+        if (peg$silentFails === 0) { peg$fail(peg$e160); }
       }
 // @ts-ignore
       if (s3 === peg$FAILED) {
@@ -11784,7 +12242,7 @@ peg$parseparen_comment() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f75(s2);
+      s0 = peg$f78(s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -11799,7 +12257,7 @@ peg$parseparen_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e154); }
+      if (peg$silentFails === 0) { peg$fail(peg$e157); }
     }
 
 // @ts-ignore
@@ -11827,7 +12285,7 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e159); }
+      if (peg$silentFails === 0) { peg$fail(peg$e162); }
     }
 // @ts-ignore
     if (s1 !== peg$FAILED) {
@@ -11836,7 +12294,7 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
       s3 = [];
 // @ts-ignore
-      if (peg$r8.test(input.charAt(peg$currPos))) {
+      if (peg$r11.test(input.charAt(peg$currPos))) {
 // @ts-ignore
         s4 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11846,14 +12304,14 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
         s4 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e160); }
+        if (peg$silentFails === 0) { peg$fail(peg$e163); }
       }
 // @ts-ignore
       while (s4 !== peg$FAILED) {
 // @ts-ignore
         s3.push(s4);
 // @ts-ignore
-        if (peg$r8.test(input.charAt(peg$currPos))) {
+        if (peg$r11.test(input.charAt(peg$currPos))) {
 // @ts-ignore
           s4 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11863,7 +12321,7 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
           s4 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e160); }
+          if (peg$silentFails === 0) { peg$fail(peg$e163); }
         }
       }
 // @ts-ignore
@@ -11871,7 +12329,7 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f76(s2);
+      s0 = peg$f79(s2);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -11886,7 +12344,7 @@ peg$parsesemicolon_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e158); }
+      if (peg$silentFails === 0) { peg$fail(peg$e161); }
     }
 
 // @ts-ignore
@@ -11910,7 +12368,7 @@ peg$parseblock_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e161); }
+      if (peg$silentFails === 0) { peg$fail(peg$e164); }
     }
 
 // @ts-ignore
@@ -11926,7 +12384,7 @@ peg$parsewhitespace() {
 // @ts-ignore
     peg$silentFails++;
 // @ts-ignore
-    if (peg$r9.test(input.charAt(peg$currPos))) {
+    if (peg$r12.test(input.charAt(peg$currPos))) {
 // @ts-ignore
       s0 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -11936,7 +12394,7 @@ peg$parsewhitespace() {
 // @ts-ignore
       s0 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e163); }
+      if (peg$silentFails === 0) { peg$fail(peg$e166); }
     }
 // @ts-ignore
     peg$silentFails--;
@@ -11945,7 +12403,7 @@ peg$parsewhitespace() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e162); }
+      if (peg$silentFails === 0) { peg$fail(peg$e165); }
     }
 
 // @ts-ignore
@@ -11976,7 +12434,7 @@ peg$parsewhitespaces() {
 // @ts-ignore
     peg$savedPos = s0;
 // @ts-ignore
-    s1 = peg$f77();
+    s1 = peg$f80();
 // @ts-ignore
     s0 = s1;
 // @ts-ignore
@@ -11984,7 +12442,7 @@ peg$parsewhitespaces() {
 // @ts-ignore
     s1 = peg$FAILED;
 // @ts-ignore
-    if (peg$silentFails === 0) { peg$fail(peg$e164); }
+    if (peg$silentFails === 0) { peg$fail(peg$e167); }
 
 // @ts-ignore
     return s0;
@@ -12050,7 +12508,7 @@ peg$parselinebreak() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e165); }
+      if (peg$silentFails === 0) { peg$fail(peg$e168); }
     }
 
 // @ts-ignore
@@ -12066,7 +12524,7 @@ peg$parsenon_linebreak() {
 // @ts-ignore
     peg$silentFails++;
 // @ts-ignore
-    if (peg$r10.test(input.charAt(peg$currPos))) {
+    if (peg$r13.test(input.charAt(peg$currPos))) {
 // @ts-ignore
       s0 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12076,7 +12534,7 @@ peg$parsenon_linebreak() {
 // @ts-ignore
       s0 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e167); }
+      if (peg$silentFails === 0) { peg$fail(peg$e170); }
     }
 // @ts-ignore
     peg$silentFails--;
@@ -12085,7 +12543,7 @@ peg$parsenon_linebreak() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e166); }
+      if (peg$silentFails === 0) { peg$fail(peg$e169); }
     }
 
 // @ts-ignore
@@ -12113,7 +12571,7 @@ peg$parseinteger() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e87); }
+      if (peg$silentFails === 0) { peg$fail(peg$e88); }
     }
 // @ts-ignore
     if (s1 === peg$FAILED) {
@@ -12142,7 +12600,7 @@ peg$parseinteger() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e168); }
+      if (peg$silentFails === 0) { peg$fail(peg$e171); }
     }
 
 // @ts-ignore
@@ -12193,7 +12651,7 @@ peg$parsenon_neg_integer() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e169); }
+      if (peg$silentFails === 0) { peg$fail(peg$e172); }
     }
 
 // @ts-ignore
@@ -12261,7 +12719,7 @@ peg$parsenumber() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f78();
+      s0 = peg$f81();
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -12276,7 +12734,7 @@ peg$parsenumber() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e170); }
+      if (peg$silentFails === 0) { peg$fail(peg$e173); }
     }
 
 // @ts-ignore
@@ -12296,7 +12754,7 @@ peg$parsename() {
 // @ts-ignore
     s1 = [];
 // @ts-ignore
-    if (peg$r11.test(input.charAt(peg$currPos))) {
+    if (peg$r14.test(input.charAt(peg$currPos))) {
 // @ts-ignore
       s2 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12306,7 +12764,7 @@ peg$parsename() {
 // @ts-ignore
       s2 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e172); }
+      if (peg$silentFails === 0) { peg$fail(peg$e175); }
     }
 // @ts-ignore
     if (s2 !== peg$FAILED) {
@@ -12315,7 +12773,7 @@ peg$parsename() {
 // @ts-ignore
         s1.push(s2);
 // @ts-ignore
-        if (peg$r11.test(input.charAt(peg$currPos))) {
+        if (peg$r14.test(input.charAt(peg$currPos))) {
 // @ts-ignore
           s2 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12325,7 +12783,7 @@ peg$parsename() {
 // @ts-ignore
           s2 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e172); }
+          if (peg$silentFails === 0) { peg$fail(peg$e175); }
         }
       }
 // @ts-ignore
@@ -12349,7 +12807,7 @@ peg$parsename() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e171); }
+      if (peg$silentFails === 0) { peg$fail(peg$e174); }
     }
 
 // @ts-ignore
@@ -12367,7 +12825,7 @@ peg$parsedigit() {
 // @ts-ignore
     s0 = peg$currPos;
 // @ts-ignore
-    if (peg$r5.test(input.charAt(peg$currPos))) {
+    if (peg$r8.test(input.charAt(peg$currPos))) {
 // @ts-ignore
       s1 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12377,7 +12835,7 @@ peg$parsedigit() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e144); }
+      if (peg$silentFails === 0) { peg$fail(peg$e147); }
     }
 // @ts-ignore
     if (s1 !== peg$FAILED) {
@@ -12395,7 +12853,7 @@ peg$parsedigit() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e173); }
+      if (peg$silentFails === 0) { peg$fail(peg$e176); }
     }
 
 // @ts-ignore
@@ -12411,7 +12869,7 @@ peg$parsenon_delimiter() {
 // @ts-ignore
     peg$silentFails++;
 // @ts-ignore
-    if (peg$r12.test(input.charAt(peg$currPos))) {
+    if (peg$r15.test(input.charAt(peg$currPos))) {
 // @ts-ignore
       s0 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12421,7 +12879,7 @@ peg$parsenon_delimiter() {
 // @ts-ignore
       s0 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e175); }
+      if (peg$silentFails === 0) { peg$fail(peg$e178); }
     }
 // @ts-ignore
     peg$silentFails--;
@@ -12430,7 +12888,7 @@ peg$parsenon_delimiter() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e174); }
+      if (peg$silentFails === 0) { peg$fail(peg$e177); }
     }
 
 // @ts-ignore
@@ -12465,7 +12923,7 @@ peg$parsestring() {
 // @ts-ignore
       s2 = [];
 // @ts-ignore
-      if (peg$r13.test(input.charAt(peg$currPos))) {
+      if (peg$r16.test(input.charAt(peg$currPos))) {
 // @ts-ignore
         s3 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12475,14 +12933,14 @@ peg$parsestring() {
 // @ts-ignore
         s3 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e177); }
+        if (peg$silentFails === 0) { peg$fail(peg$e180); }
       }
 // @ts-ignore
       while (s3 !== peg$FAILED) {
 // @ts-ignore
         s2.push(s3);
 // @ts-ignore
-        if (peg$r13.test(input.charAt(peg$currPos))) {
+        if (peg$r16.test(input.charAt(peg$currPos))) {
 // @ts-ignore
           s3 = input.charAt(peg$currPos);
 // @ts-ignore
@@ -12492,7 +12950,7 @@ peg$parsestring() {
 // @ts-ignore
           s3 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e177); }
+          if (peg$silentFails === 0) { peg$fail(peg$e180); }
         }
       }
 // @ts-ignore
@@ -12513,7 +12971,7 @@ peg$parsestring() {
 // @ts-ignore
         peg$savedPos = s0;
 // @ts-ignore
-        s0 = peg$f79();
+        s0 = peg$f82();
 // @ts-ignore
       } else {
 // @ts-ignore
@@ -12535,7 +12993,7 @@ peg$parsestring() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e176); }
+      if (peg$silentFails === 0) { peg$fail(peg$e179); }
     }
 
 // @ts-ignore
@@ -12563,7 +13021,7 @@ peg$parseprogram_doc_block_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e179); }
+      if (peg$silentFails === 0) { peg$fail(peg$e182); }
     }
 // @ts-ignore
     if (s1 !== peg$FAILED) {
@@ -12598,7 +13056,7 @@ peg$parseprogram_doc_block_comment() {
 // @ts-ignore
           s3 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e180); }
+          if (peg$silentFails === 0) { peg$fail(peg$e183); }
         }
 // @ts-ignore
         if (s3 !== peg$FAILED) {
@@ -12622,7 +13080,7 @@ peg$parseprogram_doc_block_comment() {
 // @ts-ignore
             peg$savedPos = s0;
 // @ts-ignore
-            s0 = peg$f80(s5);
+            s0 = peg$f83(s5);
 // @ts-ignore
           } else {
 // @ts-ignore
@@ -12658,7 +13116,7 @@ peg$parseprogram_doc_block_comment() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e178); }
+      if (peg$silentFails === 0) { peg$fail(peg$e181); }
     }
 
 // @ts-ignore
@@ -12969,7 +13427,7 @@ peg$parseprogram_doc_block_comment_body() {
 // @ts-ignore
     s1 = peg$FAILED;
 // @ts-ignore
-    if (peg$silentFails === 0) { peg$fail(peg$e181); }
+    if (peg$silentFails === 0) { peg$fail(peg$e184); }
 
 // @ts-ignore
     return s0;
@@ -13008,7 +13466,7 @@ peg$parseprogram_doc_block_comment_body_special_case() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e182); }
+      if (peg$silentFails === 0) { peg$fail(peg$e185); }
     }
 
 // @ts-ignore
@@ -13215,7 +13673,7 @@ peg$parseprogram_doc_block_comment_body_keyword_line() {
 // @ts-ignore
         s7 = peg$FAILED;
 // @ts-ignore
-        if (peg$silentFails === 0) { peg$fail(peg$e87); }
+        if (peg$silentFails === 0) { peg$fail(peg$e88); }
       }
 // @ts-ignore
       if (s7 !== peg$FAILED) {
@@ -13389,7 +13847,7 @@ peg$parseprogram_doc_block_comment_body_keyword_line() {
 // @ts-ignore
       peg$savedPos = s0;
 // @ts-ignore
-      s0 = peg$f81(s2, s4, s7);
+      s0 = peg$f84(s2, s4, s7);
 // @ts-ignore
     } else {
 // @ts-ignore
@@ -13404,7 +13862,7 @@ peg$parseprogram_doc_block_comment_body_keyword_line() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e183); }
+      if (peg$silentFails === 0) { peg$fail(peg$e186); }
     }
 
 // @ts-ignore
@@ -13432,7 +13890,7 @@ peg$parsecomment_end() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e179); }
+      if (peg$silentFails === 0) { peg$fail(peg$e182); }
     }
 // @ts-ignore
     if (s1 !== peg$FAILED) {
@@ -13467,7 +13925,7 @@ peg$parsecomment_end() {
 // @ts-ignore
           s3 = peg$FAILED;
 // @ts-ignore
-          if (peg$silentFails === 0) { peg$fail(peg$e185); }
+          if (peg$silentFails === 0) { peg$fail(peg$e188); }
         }
 // @ts-ignore
         if (s3 !== peg$FAILED) {
@@ -13503,7 +13961,7 @@ peg$parsecomment_end() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e184); }
+      if (peg$silentFails === 0) { peg$fail(peg$e187); }
     }
 
 // @ts-ignore
@@ -13587,7 +14045,7 @@ peg$parsemarkdownLinebreak() {
 // @ts-ignore
       s1 = peg$FAILED;
 // @ts-ignore
-      if (peg$silentFails === 0) { peg$fail(peg$e186); }
+      if (peg$silentFails === 0) { peg$fail(peg$e189); }
     }
 
 // @ts-ignore
@@ -13904,6 +14362,7 @@ export type CycleCallParamLine = (
 export type Param = Match;
 export type ParamAssignement = Match;
 export type CycleParamValue = Match;
+export type CycleParameterPlaceholder = Match;
 export type CycleCallParamLineTrashToken = string;
 export type ArithmeticExpression = Match;
 export type LogicalOr = any;
@@ -13927,7 +14386,9 @@ export type Primary =
   | { kind: string; name: "PI" }
   | { kind: string; reference: Var }
   | { kind: string; reference: ProgramParameter }
+  | { kind: string; reference: IndexedUnknownReference }
   | { kind: string; reference: ArithmeticSymbol };
+export type IndexedUnknownReference = Match;
 export type ArithmeticFunction = {
   kind: string;
   name: string;

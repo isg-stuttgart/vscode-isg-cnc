@@ -50,6 +50,22 @@ suite('LS Cycle Hover Information', () => {
         assert.ok(JSON.stringify(hover?.contents).includes("25"));
     });
 
+    test('Cycle parameter hover retains complete unknown indexed expressions', () => {
+        const text = "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=Array[1]]";
+        const document = TextDocument.create("file:///cycle-array-hover.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 0, character: 39 },
+            document,
+            null,
+            new Map([["file:///cycle-array-hover.nc", document]])
+        );
+
+        const content = JSON.stringify(hover?.contents);
+        assert.ok(content.includes("Assigned expression"));
+        assert.ok(content.includes("Array[1]"));
+        assert.ok(!content.includes("Array[1`\""));
+    });
+
     test('Variable and P-parameter values hover inside cycle calls', () => {
         const text = [
             "#VAR",

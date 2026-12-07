@@ -208,6 +208,24 @@ export function getCycleDiagnostics(document: TextDocument): Diagnostic[] {
                 continue;
             }
 
+            const placeholder = findMatchesWithinPrgTree(
+                valueMatch.content,
+                [MatchType.cycleParameterPlaceholder]
+            )[0];
+            if (placeholder) {
+                diagnostics.push({
+                    severity: DiagnosticSeverity.Error,
+                    range: rangeOfMatch(document, placeholder),
+                    source,
+                    code: "cycle-parameter-value",
+                    message: placeholderValueMessage(parameter.name),
+                    ...(parameterDocumentation
+                        ? { codeDescription: { href: parameterDocumentation } }
+                        : {})
+                });
+                continue;
+            }
+
             const valueResult = validateParameterValue(parameter, valueMatch, getParseResults(document.getText()));
             if (valueResult) {
                 // The parser supplies the exact value range, including for multiline assignments.
@@ -591,6 +609,18 @@ function missingValueMessage(parameterName: string): string {
     return getLocale() === Locale.de
         ? `Dem Parameter @${parameterName} fehlt ein Wert.`
         : `Parameter @${parameterName} is missing a value.`;
+}
+
+/**
+ * Creates a localized diagnostic for an unfilled snippet range placeholder.
+ *
+ * @param parameterName The assigned parameter name.
+ * @returns The localized diagnostic message.
+ */
+function placeholderValueMessage(parameterName: string): string {
+    return getLocale() === Locale.de
+        ? `Der Platzhalter für @${parameterName} muss durch einen konkreten Wert ersetzt werden.`
+        : `The placeholder for @${parameterName} must be replaced with a concrete value.`;
 }
 
 /**

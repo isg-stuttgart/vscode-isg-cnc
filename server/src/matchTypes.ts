@@ -21,6 +21,7 @@ export enum MatchType {
     cycleParameter = "cycleParameter",
     cycleParameterAssignment = "cycleParameterAssignment",
     cycleParameterValue = "cycleParameterValue",
+    cycleParameterPlaceholder = "cycleParameterPlaceholder",
     cycleCallIncomplete = "cycleCallIncomplete",
     cycleParamList = "cycleParamList",
 
