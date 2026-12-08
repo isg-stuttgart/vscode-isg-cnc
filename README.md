@@ -16,6 +16,19 @@ You can find and download the extension in the following marketplaces:
 - [Microsoft Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=isg-cnc.vscode-isg-cnc)
 - [Eclipse Foundation Open VSX Registry](https://open-vsx.org/extension/isg-cnc/vscode-isg-cnc)
 
+## Contents
+
+- [Requirements](#requirements)
+- [Manuals](#manuals)
+- [Features](#feature-listing)
+- [Feature details](#feature-details)
+  - [Showing diagnostics in the Problems view](#showing-diagnostics-in-the-problems-view)
+  - [Diagnostics scope and performance](#diagnostics-scope-and-performance)
+  - [Custom cycle diagnostics metadata](#custom-cycle-diagnostics-metadata)
+  - [Subprogram comments](#sub-program-comments)
+- [License and support](#license)
+- [Development and testing](#testing-of-the-extension)
+
 ## Requirements
 
 Visual Studio Code V1.73.1 or higher
@@ -61,6 +74,27 @@ Visual Studio Code V1.73.1 or higher
     > compatibility, not as a strong, general-purpose security feature.
 
 ## Feature Details
+
+### Showing diagnostics in the Problems view
+
+ISG CNC errors and warnings are displayed in VS Code's **Problems** view in
+the bottom panel.
+
+To show the view:
+
+- select **View > Problems** from the menu bar, or
+- press `Ctrl+Shift+M` (`Cmd+Shift+M` on macOS), or
+- open the Command Palette with `Ctrl+Shift+P`, run **View: Toggle Problems**,
+  and choose the command.
+
+Use the filter field to narrow the list by text or file. Selecting an entry
+opens the affected location in the editor. Errors and warnings are also marked
+in the file and in the editor's minimap.
+
+If the bottom panel is visible but the Problems tab is not active, select the
+**Problems** tab there. This is separate from the **Output** panel, which
+contains extension log messages.
+
 ### Diagnostics scope and performance
 
 Diagnostics are calculated for open ISG-CNC files by default. Use

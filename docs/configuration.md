@@ -29,6 +29,26 @@ The ISG CNC settings are grouped into **Editing**, **Documentation**,
 
 ![reset settings](images/vscode-isg-cnc_reset_setting.png)
 
+### Showing diagnostics in the Problems view
+
+ISG CNC errors and warnings are displayed in VS Code's **Problems** view in
+the bottom panel.
+
+To show the view:
+
+- select **View > Problems** from the menu bar, or
+- press `Ctrl+Shift+M` (`Cmd+Shift+M` on macOS), or
+- open the Command Palette with `Ctrl+Shift+P`, run **View: Toggle Problems**,
+  and choose the command.
+
+Use the filter field to narrow the list by text or file. Selecting an entry
+opens the affected location in the editor. Errors and warnings are also marked
+in the file and in the editor's minimap.
+
+If the bottom panel is visible but the Problems tab is not active, select the
+**Problems** tab there. This is separate from the **Output** panel, which
+contains extension log messages.
+
 ### Workspace diagnostics
 
 `isg-cnc.diagnosticsMode` controls which ISG-CNC files are analyzed.
