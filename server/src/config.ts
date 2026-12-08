@@ -51,11 +51,34 @@ export enum CycleSnippetFormatting {
     multiLine = "multi-line",
     singleLine = "single-line"
 }
+/** Selects which documents may publish diagnostics to VS Code. */
+export enum DiagnosticsMode {
+    openFiles = "openFiles",
+    workspace = "workspace",
+    selectedDirectories = "selectedDirectories"
+}
 let cycleSnippetFormatting: CycleSnippetFormatting = CycleSnippetFormatting.multiLine;
 let enableFormatter = false;
+let diagnosticsMode = DiagnosticsMode.openFiles;
+let diagnosticsDirectories: string[] = [];
 
 export function getEnableFormatter(): boolean {
     return enableFormatter;
+}
+export function getDiagnosticsMode(): DiagnosticsMode {
+    return diagnosticsMode;
+}
+/**
+ * Returns a copy because callers must not be able to mutate the configured scan roots.
+ */
+export function getDiagnosticsDirectories(): string[] {
+    return [...diagnosticsDirectories];
+}
+/**
+ * Single-file clients cannot access a workspace, so they always keep open-document semantics.
+ */
+export function shouldAnalyzeClosedFiles(singleFileMode: boolean): boolean {
+    return !singleFileMode && diagnosticsMode !== DiagnosticsMode.openFiles;
 }
 /**
  * @returns the current {@link CycleSnippetFormatting} to use for cycle snippets.
@@ -117,7 +140,15 @@ export function updateSettings(workspaceConfig: any) {
     enableFormatter = typeof isgCncConfig['enableFormatter'] === 'boolean'
         ? isgCncConfig['enableFormatter']
         : false;
-
+    // Invalid or missing values retain the low-cost default instead of triggering a workspace scan.
+    diagnosticsMode = Object.values(DiagnosticsMode).includes(isgCncConfig['diagnosticsMode'])
+        ? isgCncConfig['diagnosticsMode'] as DiagnosticsMode
+        : DiagnosticsMode.openFiles;
+    diagnosticsDirectories = Array.isArray(isgCncConfig['diagnosticsDirectories'])
+        ? isgCncConfig['diagnosticsDirectories'].filter(
+            (directory: unknown): directory is string => typeof directory === "string"
+        )
+        : [];
     // update documentation path (keep previous value if not provided)
     if (typeof isgCncConfig['documentationPath'] === "string") {
         documentationPath = isgCncConfig['documentationPath'];

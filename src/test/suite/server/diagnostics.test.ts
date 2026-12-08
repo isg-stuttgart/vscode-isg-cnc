@@ -453,6 +453,74 @@ suite("Cycle parameter diagnostics", () => {
         await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     });
 
+    test("diagnostics mode changes which closed workspace files are analyzed", async function () {
+        // Exercise the LSP/VS Code boundary rather than only testing configuration parsing.
+        this.timeout(15000);
+        const configuration = vscode.workspace.getConfiguration("isg-cnc");
+        const workspacePath = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const selectedRoot = path.join(workspacePath, "diagnostics-selected");
+        const excludedRoot = path.join(workspacePath, "diagnostics-excluded");
+        const selectedPath = path.join(selectedRoot, "invalid.nc");
+        const excludedPath = path.join(excludedRoot, "invalid.nc");
+        const selectedUri = vscode.Uri.file(selectedPath);
+        const excludedUri = vscode.Uri.file(excludedPath);
+        const invalidCycle = "L CYCLE [NAME=SysCalibBacklash1 @P2=-1]";
+
+        // Both files contain the same error; only their location distinguishes the expected result.
+        fs.mkdirSync(selectedRoot, { recursive: true });
+        fs.mkdirSync(excludedRoot, { recursive: true });
+        fs.writeFileSync(selectedPath, invalidCycle, "utf8");
+        fs.writeFileSync(excludedPath, invalidCycle, "utf8");
+
+        try {
+            await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+            await configuration.update(
+                "diagnosticsDirectories",
+                ["diagnostics-selected"],
+                vscode.ConfigurationTarget.Workspace
+            );
+            await configuration.update(
+                "diagnosticsMode",
+                "selectedDirectories",
+                vscode.ConfigurationTarget.Workspace
+            );
+
+            // selectedDirectories includes only the configured closed-file subtree.
+            assert.ok((await waitForDiagnostics(selectedUri)).some(item => item.source === "isg-cnc"));
+            assert.deepStrictEqual(await waitForNoDiagnostics(excludedUri), []);
+
+            await configuration.update(
+                "diagnosticsMode",
+                "workspace",
+                vscode.ConfigurationTarget.Workspace
+            );
+            // workspace expands the scope without opening the second file.
+            assert.ok((await waitForDiagnostics(excludedUri)).some(item => item.source === "isg-cnc"));
+
+            await configuration.update(
+                "diagnosticsMode",
+                "openFiles",
+                vscode.ConfigurationTarget.Workspace
+            );
+            // Switching back must actively clear diagnostics that came from the workspace scan.
+            assert.deepStrictEqual(await waitForNoDiagnostics(selectedUri), []);
+            assert.deepStrictEqual(await waitForNoDiagnostics(excludedUri), []);
+        } finally {
+            await configuration.update(
+                "diagnosticsMode",
+                undefined,
+                vscode.ConfigurationTarget.Workspace
+            );
+            await configuration.update(
+                "diagnosticsDirectories",
+                undefined,
+                vscode.ConfigurationTarget.Workspace
+            );
+            fs.rmSync(selectedRoot, { recursive: true, force: true });
+            fs.rmSync(excludedRoot, { recursive: true, force: true });
+        }
+    });
+
     test("publishes diagnostics from cycles.json configured by VS Code path", async () => {
         const customCycles = JSON.parse(`[
             {
@@ -566,6 +634,18 @@ async function waitForDiagnostics(uri: vscode.Uri): Promise<readonly vscode.Diag
     while (Date.now() < timeout) {
         const diagnostics = vscode.languages.getDiagnostics(uri);
         if (diagnostics.length > 0) {
+            return diagnostics;
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return vscode.languages.getDiagnostics(uri);
+}
+
+async function waitForNoDiagnostics(uri: vscode.Uri): Promise<readonly vscode.Diagnostic[]> {
+    const timeout = Date.now() + 5000;
+    while (Date.now() < timeout) {
+        const diagnostics = vscode.languages.getDiagnostics(uri);
+        if (diagnostics.length === 0) {
             return diagnostics;
         }
         await new Promise(resolve => setTimeout(resolve, 50));

@@ -4,6 +4,7 @@ import {
 	ProposedFeatures,
 	InitializeParams,
 	DidChangeConfigurationNotification,
+	FileChangeType,
 	TextDocumentSyncKind,
 	InitializeResult,
 	Position as LspPosition,
@@ -22,26 +23,27 @@ import { getParseResults } from './parsingResults';
 import { provideDocumentFormattingEdits } from './formatter';
 import { getCycleDiagnostics } from './diagnostics';
 import { configureCycleDiagnostics, disposeCycleDiagnosticsWatcher } from './diagnostics';
+import { clearWorkspaceDiagnostics, invalidateWorkspaceDiagnosticsScan, isWorkspaceDiagnosticsEnabled, scanWorkspaceDiagnostics, shouldPublishDiagnosticsForUri, updateWorkspaceDiagnosticsWatcher, validateWorkspaceFile, workspaceDiagnosticUris } from './diagnosticManager';
 // Create a connection for the server.
 // If --stdio flag is passed, use stdio transport; otherwise use IPC (default).
 // This allows the server to work both as a VS Code extension and as a remote LSP server over WebSocket.
 const useStdio = process.argv.includes('--stdio');
-const connection = useStdio
+export const connection = useStdio
 	? createConnection(ProposedFeatures.all, process.stdin, process.stdout)
 	: createConnection(ProposedFeatures.all);
 
 // Create a simple text document manager.
-const documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);
+export const documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);
 
 let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = false;
-let singleFileMode = false;
+export let hasWatchedFilesCapability = false;
+export let singleFileMode = false;
 let rootPath: string | null;
 let workspaceFolderUris: string[] | null = null;
 
 /** Pending diagnostic updates, indexed by document URI. */
 const diagnosticTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
 /** Delay used for frequent document changes before parsing and validating again. */
 const DIAGNOSTIC_DELAY_MS = 200;
 
@@ -68,6 +70,9 @@ connection.onInitialize(async (params: InitializeParams) => {
 	);
 	hasWorkspaceFolderCapability = !!(
 		capabilities.workspace && !!capabilities.workspace.workspaceFolders
+	);
+	hasWatchedFilesCapability = !!(
+		capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration
 	);
 
 	const result: InitializeResult = {
@@ -109,6 +114,9 @@ connection.onInitialized(async () => {
 			}
 			// remove folders from workspaceFolders
 			workspaceFolderUris = workspaceFolderUris.filter(folderUri => !removedUris.includes(folderUri));
+			if (isWorkspaceDiagnosticsEnabled()) {
+				void scanWorkspaceDiagnostics();
+			}
 		});
 	}
 	await updateConfig();
@@ -229,6 +237,8 @@ function getOpenDocs(): Map<string, TextDocument> {
 
 documents.onDidOpen(event => {
 	// Validate newly opened documents so diagnostics are available without waiting for an edit.
+	// The document's editor buffer now owns diagnostics instead of the workspace scan.
+	workspaceDiagnosticUris.delete(event.document.uri);
 	scheduleCycleDiagnostics(event.document);
 });
 
@@ -244,7 +254,11 @@ documents.onDidClose(event => {
 		clearTimeout(timer);
 		diagnosticTimers.delete(event.document.uri);
 	}
-	void connection.sendDiagnostics({ uri: event.document.uri, diagnostics: [] });
+	if (isWorkspaceDiagnosticsEnabled()) {
+		void validateWorkspaceFile(event.document.uri);
+	} else {
+		void connection.sendDiagnostics({ uri: event.document.uri, diagnostics: [] });
+	}
 });
 
 /**
@@ -271,6 +285,14 @@ function scheduleCycleDiagnostics(document: TextDocument) {
 			return;
 		}
 		try {
+			if (!shouldPublishDiagnosticsForUri(currentDocument.uri)) {
+				void connection.sendDiagnostics({
+					uri: currentDocument.uri,
+					version: currentDocument.version,
+					diagnostics: []
+				});
+				return;
+			}
 			// Publishing the version allows the client to discard results that have become stale.
 			void connection.sendDiagnostics({
 				uri: currentDocument.uri,
@@ -289,6 +311,28 @@ function scheduleCycleDiagnostics(document: TextDocument) {
 	}, DIAGNOSTIC_DELAY_MS));
 }
 
+connection.onDidChangeWatchedFiles(event => {
+	if (!isWorkspaceDiagnosticsEnabled()) {
+		return;
+	}
+
+	for (const change of event.changes) {
+		// Open documents are handled by didChangeContent and may contain unsaved text.
+		if (documents.get(change.uri)) {
+			continue;
+		}
+		if (change.type === FileChangeType.Deleted) {
+			workspaceDiagnosticUris.delete(change.uri);
+			void connection.sendDiagnostics({ uri: change.uri, diagnostics: [] });
+		} else if (change.uri.endsWith('/.isg-cnc-ignore')) {
+			// Ignore-rule changes can add and remove many files from the diagnostic scope.
+			void scanWorkspaceDiagnostics();
+		} else {
+			void validateWorkspaceFile(change.uri);
+		}
+	}
+});
+
 // Make the text document manager listen on the connection
 // for open, change and close text document events
 documents.listen(connection);
@@ -303,7 +347,7 @@ connection.listen();
  * If no folder is open, null is returned.
  * @returns rootPaths of the workspace
  */
-function getRootPaths() {
+export function getRootPaths() {
 	if (singleFileMode) {
 		return null;
 	}
@@ -325,6 +369,11 @@ connection.onDidChangeConfiguration(async () => {
 
 connection.onShutdown(() => {
 	disposeCycleDiagnosticsWatcher();
+	invalidateWorkspaceDiagnosticsScan();
+	for (const timer of diagnosticTimers.values()) {
+		clearTimeout(timer);
+	}
+	diagnosticTimers.clear();
 });
 
 /**
@@ -335,6 +384,7 @@ async function updateConfig() {
 	const oldDocuPath = config.getDocumentationPathWithLocale();
 	const oldCycleSnippetFormatting = config.getCycleSnippetFormatting();
 	const oldExtensionForCycles = config.getExtensionForCycles();
+	const oldWorkspaceDiagnosticsEnabled = isWorkspaceDiagnosticsEnabled();
 
 	// update settings
 	const workspaceConfig = await connection.workspace.getConfiguration();
@@ -345,6 +395,12 @@ async function updateConfig() {
 	}
 
 	config.updateSettings(workspaceConfig);
+	await updateWorkspaceDiagnosticsWatcher();
+	if (isWorkspaceDiagnosticsEnabled()) {
+		void scanWorkspaceDiagnostics();
+	} else if (oldWorkspaceDiagnosticsEnabled) {
+		clearWorkspaceDiagnostics();
+	}
 	try {
 		configureCycleDiagnostics(
 			config.getCycleDiagnosticsPath(),
@@ -352,6 +408,9 @@ async function updateConfig() {
 			() => {
 				connection.console.info("Reloaded custom cycle diagnostics metadata.");
 				documents.all().forEach(scheduleCycleDiagnostics);
+				if (isWorkspaceDiagnosticsEnabled()) {
+					void scanWorkspaceDiagnostics();
+				}
 			},
 			error => {
 				const message = "Failed to reload custom cycle diagnostics metadata: " + getErrorMessage(error);
@@ -381,7 +440,7 @@ async function updateConfig() {
 	}
 }
 
-function getErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown): string {
 	if (error instanceof Error) {
 		return error.message ?? String(error);
 	}

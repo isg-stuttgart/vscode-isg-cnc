@@ -50,69 +50,116 @@
                 "editor.tabSize": 2
             }
         },
-        "configuration": {
-            "title": "ISG CNC",
-            "type": "object",
-            "properties": {
-                "isg-cnc.enableFormatter": {
-                    "type": "boolean",
-                    "description": "Enable/Disable the CNC formatter.",
-                    "default": true,
-                    "order": 10
-                },
-                "isg-cnc.documentationPath": {
-                    "type": "string",
-                    "default": "https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/",
-                    "description": "Path to the ISG documentation. You only need to change this, if you don't have access to the internet.\nIf starting with \"http\", it is interpreted as the root URL (e.g. https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/)\nIf not, it is interpreted as the root path of a locally installed documentation (e.g. \"C:\\ISG\\doku\") which should then contain the index.html-file, de-DE-, en-GB-directories and so on.",
-                    "order": 20
-                },
-                "isg-cnc.locale": {
-                    "type": "string",
-                    "default": "de-DE",
-                    "enum": [
-                        "de-DE",
-                        "en-GB"
-                    ],
-                    "description": "Choose the documentation language",
-                    "order": 30
-                },
-                "isg-cnc.extensionForCycles": {
-                    "type": "string",
-                    "default": ".ecy",
-                    "description": "File extension of cycle files, currently used for cycle snippets.\n Make sure to include the dot, e.g. '.ecy' and not 'ecy'.",
-                    "order": 32
-                },
-                "isg-cnc.cycleSnippetFormatting": {
-                    "type": "string",
-                    "default": "multi-line",
-                    "enum": [
-                        "multi-line",
-                        "single-line"
-                    ],
-                    "description": "Choose if cycle snippets should have their parameters in one line or in multiple lines",
-                    "order": 33
-                },
-                "isg-cnc.cycleDiagnosticsPath": {
-                    "type": "string",
-                    "default": "",
-                    "scope": "resource",
-                    "markdownDescription": "Path to a custom `cycles.json` used **only for cycle parameter diagnostics**. Leave this empty to use the version bundled with the extension.\n\nUse this only when working with custom cycles or targeting an older cycle version. Relative paths are resolved from the first workspace folder; absolute paths are also supported. This setting does not change cycle completion or hover data.",
-                    "order": 34
-                },
-                "isg-cnc.includeCommentsInNumbering": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Include comments when using the Add/Remove Blocknumbers command",
-                    "order": 35
-                },
-                "isg-cnc.enableOutputchannel": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Enable/Disable Outputchannel",
-                    "order": 40
+        "configuration": [
+            {
+                "title": "ISG CNC: Editing",
+                "type": "object",
+                "properties": {
+                    "isg-cnc.enableFormatter": {
+                        "type": "boolean",
+                        "description": "Enable/Disable the CNC formatter.",
+                        "default": true,
+                        "order": 10
+                    },
+                    "isg-cnc.includeCommentsInNumbering": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Include comments when using the Add/Remove Blocknumbers command",
+                        "order": 20
+                    },
+                    "isg-cnc.extensionForCycles": {
+                        "type": "string",
+                        "default": ".ecy",
+                        "description": "File extension of cycle files, currently used for cycle snippets.\n Make sure to include the dot, e.g. '.ecy' and not 'ecy'.",
+                        "order": 30
+                    },
+                    "isg-cnc.cycleSnippetFormatting": {
+                        "type": "string",
+                        "default": "multi-line",
+                        "enum": [
+                            "multi-line",
+                            "single-line"
+                        ],
+                        "description": "Choose if cycle snippets should have their parameters in one line or in multiple lines",
+                        "order": 40
+                    }
+                }
+            },
+            {
+                "title": "ISG CNC: Documentation",
+                "type": "object",
+                "properties": {
+                    "isg-cnc.documentationPath": {
+                        "type": "string",
+                        "default": "https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/",
+                        "description": "Path to the ISG documentation. You only need to change this, if you don't have access to the internet.\nIf starting with \"http\", it is interpreted as the root URL (e.g. https://www.isg-stuttgart.de/fileadmin/kernel/kernel-html/)\nIf not, it is interpreted as the root path of a locally installed documentation (e.g. \"C:\\ISG\\doku\") which should then contain the index.html-file, de-DE-, en-GB-directories and so on.",
+                        "order": 10
+                    },
+                    "isg-cnc.locale": {
+                        "type": "string",
+                        "default": "de-DE",
+                        "enum": [
+                            "de-DE",
+                            "en-GB"
+                        ],
+                        "description": "Choose the documentation language",
+                        "order": 20
+                    }
+                }
+            },
+            {
+                "title": "ISG CNC: Diagnostics",
+                "type": "object",
+                "properties": {
+                    "isg-cnc.diagnosticsMode": {
+                        "type": "string",
+                        "default": "openFiles",
+                        "enum": [
+                            "openFiles",
+                            "workspace",
+                            "selectedDirectories"
+                        ],
+                        "enumDescriptions": [
+                            "Analyze only open ISG-CNC files.",
+                            "Analyze every ISG-CNC file in the workspace.",
+                            "Analyze ISG-CNC files in the relative directories configured by isg-cnc.diagnosticsDirectories."
+                        ],
+                        "markdownDescription": "Controls which ISG-CNC files publish diagnostics to the Problems view. `openFiles` has the lowest resource usage. `workspace` analyzes the most files and can increase startup time, CPU usage, and memory usage. Use `selectedDirectories` to limit the cost to relevant folders. Clients using `workspaceMode: \"single-file\"` always analyze only their open document.",
+                        "order": 10
+                    },
+                    "isg-cnc.diagnosticsDirectories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "default": [],
+                        "uniqueItems": true,
+                        "markdownDescription": "Workspace-relative directories to analyze. **Used only when `isg-cnc.diagnosticsMode` is set to `selectedDirectories`.** Each path is applied relative to every workspace folder, for example `programs` or `cycles/custom`. Absolute paths and paths outside a workspace are ignored. Adding more or larger directories increases analysis time and resource usage.",
+                        "order": 20
+                    },
+                    "isg-cnc.cycleDiagnosticsPath": {
+                        "type": "string",
+                        "default": "",
+                        "scope": "resource",
+                        "markdownDescription": "Path to a custom `cycles.json` used **only for cycle parameter diagnostics**. Leave this empty to use the version bundled with the extension.\n\nUse this only when working with custom cycles or targeting an older cycle version. Relative paths are resolved from the first workspace folder; absolute paths are also supported. This setting does not change cycle completion or hover data.",
+                        "order": 30
+                    }
+                }
+            },
+            {
+                "title": "ISG CNC: Troubleshooting",
+                "type": "object",
+                "properties": {
+                    "isg-cnc.enableOutputchannel": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Enable/Disable Outputchannel",
+                        "order": 10
+                    }
                 }
             }
-        },
+        ],
         "viewsContainers": {
             "activitybar": [
                 {

@@ -1,7 +1,7 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
 import * as fs from "fs";
-import { cloneFileAssociations, CycleSnippetFormatting, getAllNotIgnoredCncFilePathsInRoot, getCycleSnippetFormatting, getDocumentationPathWithLocale, getExtensionForCycles, isCncFile, updateSettings } from "../../../../server/src/config";
+import { cloneFileAssociations, CycleSnippetFormatting, DiagnosticsMode, getAllNotIgnoredCncFilePathsInRoot, getCycleSnippetFormatting, getDiagnosticsDirectories, getDiagnosticsMode, getDocumentationPathWithLocale, getExtensionForCycles, isCncFile, shouldAnalyzeClosedFiles, updateSettings } from "../../../../server/src/config";
 import * as path from "path";
 import { getPathOfWorkspaceFile, openTestFile } from "../testHelper";
 suite("LS Config Tests", async () => {
@@ -84,6 +84,51 @@ suite("LS Config Tests", async () => {
         await waitForFunctionUpdate(getExtensionForCycles, ".ecy");
         await vscode.workspace.getConfiguration().update("isg-cnc.extensionForCycles", ".cyc", vscode.ConfigurationTarget.Workspace);
         await waitForFunctionUpdate(getExtensionForCycles, ".cyc");
+    });
+
+    test("Updating diagnostics mode and directories", () => {
+        const workspaceConfig = vscode.workspace.getConfiguration();
+        const configuredDirectories = ["programs", "cycles/custom"];
+
+        try {
+            updateSettings({
+                ...workspaceConfig,
+                'isg-cnc': {
+                    ...workspaceConfig['isg-cnc'],
+                    diagnosticsMode: DiagnosticsMode.selectedDirectories,
+                    diagnosticsDirectories: configuredDirectories
+                }
+            });
+
+            assert.strictEqual(getDiagnosticsMode(), DiagnosticsMode.selectedDirectories);
+            assert.deepStrictEqual(getDiagnosticsDirectories(), configuredDirectories);
+            assert.strictEqual(shouldAnalyzeClosedFiles(false), true);
+            assert.strictEqual(shouldAnalyzeClosedFiles(true), false);
+
+            // The getter returns a snapshot so tests and production callers cannot mutate configuration state.
+            configuredDirectories.push("later");
+            assert.deepStrictEqual(getDiagnosticsDirectories(), ["programs", "cycles/custom"]);
+        } finally {
+            updateSettings(workspaceConfig);
+        }
+    });
+
+    test("Falls back to open files for an invalid diagnostics mode", () => {
+        const workspaceConfig = vscode.workspace.getConfiguration();
+        try {
+            updateSettings({
+                ...workspaceConfig,
+                'isg-cnc': {
+                    ...workspaceConfig['isg-cnc'],
+                    diagnosticsMode: "invalid"
+                }
+            });
+
+            // Unknown values must not accidentally enable resource-intensive background scans.
+            assert.strictEqual(getDiagnosticsMode(), DiagnosticsMode.openFiles);
+        } finally {
+            updateSettings(workspaceConfig);
+        }
     });
 });
 

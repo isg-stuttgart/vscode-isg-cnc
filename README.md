@@ -61,6 +61,38 @@ Visual Studio Code V1.73.1 or higher
     > compatibility, not as a strong, general-purpose security feature.
 
 ## Feature Details
+### Diagnostics scope and performance
+
+Diagnostics are calculated for open ISG-CNC files by default. Use
+`isg-cnc.diagnosticsMode` to choose how broadly the Problems view is populated:
+
+- `openFiles`: analyze only open files and use the fewest resources.
+- `workspace`: analyze every associated ISG-CNC file in the workspace.
+- `selectedDirectories`: analyze only workspace-relative directories listed in
+  `isg-cnc.diagnosticsDirectories`.
+
+Workspace modes require a client that provides workspace folders. Language
+servers started with `workspaceMode: "single-file"`, as used by the Monaco
+integration, always keep open-document diagnostics and never scan files in the
+background.
+
+For example:
+
+```json
+{
+  "isg-cnc.diagnosticsMode": "selectedDirectories",
+  "isg-cnc.diagnosticsDirectories": ["programs", "cycles/custom"]
+}
+```
+
+Each configured directory is resolved relative to every workspace folder.
+`.isg-cnc-ignore` and `files.associations` are respected.
+
+Analyzing more files increases language-server startup time, CPU usage, and
+memory usage. `workspace` is the most expensive mode. For large projects,
+prefer `openFiles` or use `selectedDirectories` to restrict background
+diagnostics to relevant folders.
+
 ### Custom cycle diagnostics metadata
 
 Cycle parameter diagnostics use the `cycles.json` bundled with the extension by default. Most users
