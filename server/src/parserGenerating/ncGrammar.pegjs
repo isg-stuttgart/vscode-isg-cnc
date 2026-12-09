@@ -467,7 +467,7 @@ content:(param grayspaces "=" grayspaces cycle_param_value){
   return new Match(types.cycleParameterAssignment, content, location(), text(), content[0].name);
 }
 
-cycle_param_value = content:(string/cycle_parameter_placeholder/arithmetic_expression/cycle_call_param_line_trash_token?) {
+cycle_param_value = content:(string/arithmetic_expression/cycle_parameter_placeholder/cycle_call_param_line_trash_token?) {
   return new Match(types.cycleParameterValue, content, location(), text(), null);
 }
 

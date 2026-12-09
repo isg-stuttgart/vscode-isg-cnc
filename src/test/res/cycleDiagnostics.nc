@@ -3,8 +3,8 @@
 
 ; Tracked variable declarations: hover V.L.Diameter to see its current value
 #VAR
-V.L.Diameter = 25
-V.L.UncertainDiameter = 25
+  V.L.Diameter = 25
+  V.L.UncertainDiameter = 25
 #ENDVAR
 V.L.UncertainDiameter = V.L.UncertainDiameter + V.L.UncertainDiameter
 ; Valid tracked initial value: no diagnostic
@@ -32,7 +32,7 @@ P12 = SQRT[0]
 
 ; Conditional assignment is ambiguous: 0 is marked as a possible-value warning
 $IF V.L.Diameter > 20
-V.L.UncertainDiameter = 0
+  V.L.UncertainDiameter = 0
 $ENDIF
 L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.UncertainDiameter]
 
@@ -74,7 +74,12 @@ L CYCLE [NAME=SysMeasWcs1.ecy @P7=10 @P999=5]
 
 ; Valid value in the second numeric range [54,59]
 L CYCLE [NAME=SysMeasWcs1.ecy @P4=1 @P7=56]
+#VAR
+  V.L.Diameter : REAL = 0
+#ENDVAR
 
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=[V.L.Diameter+25]+ö]
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=[10+15]*2]
 ; Valid value in the first numeric range [1,9]
 L CYCLE [NAME=SysMeasWcs1.ecy @P4=1 @P7=5]
 
@@ -86,5 +91,5 @@ L CYCLE [NAME=SysMeasWcs1.ecy \
   @P7=12 \
   @P123=1 \
   @P9= \
-]
+  ]
 

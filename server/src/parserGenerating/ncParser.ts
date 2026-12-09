@@ -7507,11 +7507,11 @@ peg$parsecycle_param_value() {
 // @ts-ignore
     if (s1 === peg$FAILED) {
 // @ts-ignore
-      s1 = peg$parsecycle_parameter_placeholder();
+      s1 = peg$parsearithmetic_expression();
 // @ts-ignore
       if (s1 === peg$FAILED) {
 // @ts-ignore
-        s1 = peg$parsearithmetic_expression();
+        s1 = peg$parsecycle_parameter_placeholder();
 // @ts-ignore
         if (s1 === peg$FAILED) {
 // @ts-ignore

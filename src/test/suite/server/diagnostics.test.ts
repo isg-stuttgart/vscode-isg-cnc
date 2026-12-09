@@ -115,9 +115,25 @@ suite("Cycle parameter diagnostics", () => {
             "#VAR",
             "V.L.Diameter : REAL = 0",
             "#ENDVAR",
-            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Diameter+25]"
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=[V.L.Diameter+25]]",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=[10+15]*2]"
         ].join("\n");
 
+        const parseResults = getParseResults(text);
+        const values = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.cycleParameterValue]
+        );
+        const placeholders = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.cycleParameterPlaceholder]
+        );
+
+        assert.deepStrictEqual(
+            values.map(value => value.text),
+            ["[V.L.Diameter+25]", "[10+15]*2"]
+        );
+        assert.deepStrictEqual(placeholders, []);
         assert.deepStrictEqual(getDiagnostics(text), []);
     });
 
