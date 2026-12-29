@@ -93,6 +93,31 @@ suite('LS Cycle Hover Information', () => {
         assert.ok(JSON.stringify(variableHover?.contents).includes("25"));
         assert.ok(JSON.stringify(pHover?.contents).includes("30"));
     });
+
+    test('Array base-name hover lists evaluated elements', () => {
+        const text = [
+            "#VAR",
+            "V.L.Matrix[2][2] = [1, 1 + 1, SQRT[9], V.P.Runtime]",
+            "#ENDVAR",
+            "XV.L.Matrix"
+        ].join("\n");
+        const document = TextDocument.create("file:///array-hover.nc", "isg-cnc", 0, text);
+        const hover = getHoverInformation(
+            { line: 3, character: 5 },
+            document,
+            null,
+            new Map([[document.uri, document]])
+        );
+        const content = JSON.stringify(hover?.contents);
+
+        assert.ok(content.includes("Array values (2 × 2)"));
+        assert.ok(content.includes("[0][0]"));
+        assert.ok(content.includes("[0][1]"));
+        assert.ok(content.includes("1"));
+        assert.ok(content.includes("2"));
+        assert.ok(content.includes("3"));
+        assert.ok(content.includes("determined at runtime"));
+    });
 });
 
 suite('LS Doc Comment Hover Content', () => {

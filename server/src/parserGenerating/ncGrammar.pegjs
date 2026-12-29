@@ -370,7 +370,7 @@ variable_assignment_value
 = expression:arithmetic_expression {
   return new Match(types.variableAssignmentValue, expression, location(), text(), expression.text);
 }
-/ value:$("[" [^\]]* "]") {
+/ value:$array_initializer {
   return new Match(types.variableAssignmentValue, value, location(), value, value.trim());
 }
 / value:string {
@@ -379,6 +379,11 @@ variable_assignment_value
 / value:$("") {
   return new Match(types.variableAssignmentValue, value, location(), value, "");
 }
+
+// Array initializers may contain function or grouping brackets, so nested square brackets are
+// consumed as part of the same outer initializer.
+array_initializer
+= "[" (array_initializer / string / [^"\[\]])* "]"
 
 
 trash                                                       // tokens which cannot be matched by other rules at the moment

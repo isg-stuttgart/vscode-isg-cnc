@@ -3,10 +3,10 @@
 
 #VAR
   ; Multidimensional V-array, initialized row-major.
-  V.L.Matrix[2][3] : REAL = [1, 2, 3, 4, 5, 6]
+  V.L.Matrix[2][3] : REAL = [1, 1 + 1, SQRT[9], 4, 2 + 3, 6]
 
   ; P-arrays also have to be declared in #VAR.
-  P20[2] = [10, 20]
+  P20[2] = [5 * 2, 20]
 #ENDVAR
 
 ; Valid constant index and valid computed index: no array diagnostic.

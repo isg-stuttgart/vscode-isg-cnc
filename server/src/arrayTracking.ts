@@ -136,21 +136,18 @@ export function parseArrayDimensions(match: Match): number[] | undefined {
 /**
  * Splits the values used to initialize an array into individual entries.
  *
- * For example, the initializer in `V.L.Values[3] = [10, 20, 30]` returns
- * `["10", "20", "30"]`. Only literal numeric and string values are tracked; unsupported or
- * runtime-dependent entries return `null` so their position remains available.
+ * For example, the initializer in `V.L.Values[3] = [10, P1 + 1, 30]` returns
+ * `["10", "P1 + 1", "30"]`. Keeping every entry allows each one to be parsed and evaluated later.
  */
 export function parseArrayInitializer(
-    text: string,
-    isTrackedLiteral: (value: string) => boolean
-): Array<string | null> {
+    text: string
+): string[] {
     const trimmed = text.trim();
     if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
         return [];
     }
     return splitInitializerValues(trimmed.slice(1, -1))
-        .map(value => value.replace(/\\\s*/g, " ").trim())
-        .map(value => isTrackedLiteral(value) ? value : null);
+        .map(value => value.replace(/\\\s*/g, " ").trim());
 }
 
 /**

@@ -314,12 +314,55 @@ suite("Cycle parameter diagnostics", () => {
         );
     });
 
+    test("evaluates expressions inside array initializers", () => {
+        const text = [
+            "#VAR",
+            "P1 = 2",
+            "V.L.Base = 5",
+            "V.L.Values[4] = [P1 + 1, SQRT[9], V.L.Base * 2, V.P.Runtime]",
+            "#ENDVAR"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 4, character: 7 };
+
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[0]", position).values[0].text,
+            "3"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[1]", position).values[0].text,
+            "3"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[2]", position).values[0].text,
+            "10"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[3]", position).certainty,
+            ArithmeticCertainty.unknown
+        );
+    });
+
     test("evaluates array elements in cycle diagnostics", () => {
         const text = [
             "#VAR",
             "V.L.Values[2] = [0, -1]",
             "#ENDVAR",
             "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Values[1]]"
+        ].join("\n");
+
+        const diagnostics = getDiagnostics(text);
+        assert.strictEqual(diagnostics.length, 1);
+        assert.strictEqual(diagnostics[0].code, "cycle-parameter-value");
+    });
+
+    test("uses evaluated initializer expressions in cycle diagnostics", () => {
+        const text = [
+            "#VAR",
+            "P1 = 2",
+            "V.L.Values[1] = [P1 - 3]",
+            "#ENDVAR",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Values[0]]"
         ].join("\n");
 
         const diagnostics = getDiagnostics(text);

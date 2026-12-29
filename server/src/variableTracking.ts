@@ -1,4 +1,4 @@
-import { ParseResults } from "./parsingResults";
+import { getParseResults, ParseResults } from "./parsingResults";
 import { Match, Position } from "./parserClasses";
 import { MatchType } from "./matchTypes";
 import {
@@ -56,6 +56,17 @@ export interface TrackedVariableState {
     sourceOffset?: number;
     /** Structural problems discovered while resolving an indexed symbol. */
     issues?: ArithmeticIssue[];
+    /** Element states returned when a whole array base name is requested. */
+    arrayElements?: TrackedArrayElement[];
+    /** Declared dimensions of a returned array. */
+    arrayDimensions?: number[];
+}
+
+export interface TrackedArrayElement {
+    indices: number[];
+    certainty: ArithmeticCertainty;
+    values: TrackedVariableValue[];
+    hasUnknownPath: boolean;
 }
 
 interface SymbolEvent {
@@ -68,6 +79,8 @@ interface SymbolEvent {
     /** Marks a metadata-only event that introduces an array before its elements are initialized. */
     declaresArray?: boolean;
     expression?: Match;
+    declaredType?: VariableDataType;
+    declaredStringLength?: number;
     literalValue?: TrackedVariableValue;
     inControlBlock: boolean;
 }
@@ -187,12 +200,51 @@ export function getSymbolStateAt(
         }
     }
 
-    return getResolvedState(
+    const resolved = getResolvedState(
         symbolName,
         states,
         arrayDefinitions,
         arraysWithUnknownAssignment
     );
+    const definition = arrayDefinitions.get(symbolName);
+    if (!definition) {
+        return resolved;
+    }
+
+    // Hover and direct queries of the base array name receive one overview of all concrete elements.
+    return {
+        ...resolved,
+        arrayDimensions: definition.dimensions,
+        arrayElements: enumerateArrayIndices(definition.dimensions).map(indices => {
+            const element = getResolvedState(
+                formatArraySymbolName(symbolName, indices),
+                states,
+                arrayDefinitions,
+                arraysWithUnknownAssignment
+            );
+            return {
+                indices,
+                certainty: element.certainty,
+                values: element.values,
+                hasUnknownPath: element.hasUnknownPath
+            };
+        })
+    };
+}
+
+/** Generates every concrete coordinate for an array, starting at index 0 in each dimension. */
+function enumerateArrayIndices(dimensions: number[]): number[][] {
+    const result: number[][] = [[]];
+    for (const dimensionSize of dimensions) {
+        const next: number[][] = [];
+        for (const indices of result) {
+            for (let index = 0; index < dimensionSize; index++) {
+                next.push([...indices, index]);
+            }
+        }
+        result.splice(0, result.length, ...next);
+    }
+    return result;
 }
 
 /** Applies one evaluated assignment to one scalar or canonical array element key. */
@@ -569,9 +621,8 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
         }];
 
         // Read the declaration values from the flat list after "=".
-        // Unsupported entries remain null but keep their original position.
         const initializer = valueMatch
-            ? parseArrayInitializer(valueMatch.text, isTrackedLiteral)
+            ? parseArrayInitializer(valueMatch.text)
             : [];
 
         // Calculate the maximum number of elements: [2, 3] contains 2 * 3 = 6 elements.
@@ -582,19 +633,20 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
 
         // Convert each flat position to coordinates such as [0][1] and create one event for it.
         for (let flatIndex = 0; flatIndex < Math.min(initializer.length, elementCount); flatIndex++) {
+            const initializerValue = initializer[flatIndex];
+            const initializerExpression = parseInitializerExpression(initializerValue);
             events.push({
                 ...common,
                 symbolName: formatArraySymbolName(
                     match.name,
                     coordinatesForFlatIndex(flatIndex, arrayDimensions)
                 ),
-                literalValue: initializer[flatIndex] === null
-                    ? undefined
-                    : {
-                        text: initializer[flatIndex]!,
-                        declaredType: parseVariableDataType(typeMatch?.text),
-                        declaredStringLength: stringLength ? Number(stringLength) : undefined
-                    }
+                expression: initializerExpression,
+                declaredType: parseVariableDataType(typeMatch?.text),
+                declaredStringLength: stringLength ? Number(stringLength) : undefined,
+                literalValue: isTrackedLiteral(initializerValue)
+                    ? { text: initializerValue }
+                    : undefined
             });
         }
         return events;
@@ -608,6 +660,24 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
             declaredStringLength: stringLength ? Number(stringLength) : undefined
         } : undefined
     }];
+}
+
+/**
+ * Parses one non-string array initializer entry as a normal arithmetic expression.
+ *
+ * The temporary P-assignment gives the parser a valid top-level context. Its full text must match
+ * the initializer entry, so unsupported trailing syntax is not treated as a successful expression.
+ */
+function parseInitializerExpression(value: string): Match | undefined {
+    if (isQuotedString(value)) {
+        return undefined;
+    }
+    const parseResults = getParseResults(`P0=${value}`);
+    const expression = findMatches(
+        parseResults.results.fileTree,
+        MatchType.arithmeticExpression
+    )[0];
+    return expression?.text.trim() === value.trim() ? expression : undefined;
 }
 
 /**
@@ -672,8 +742,9 @@ function evaluateEventValue(
                 const text = typeof value === "string" ? value : formatExpressionNumber(value);
                 return {
                     text,
-                    declaredType: event.literalValue?.declaredType,
-                    declaredStringLength: event.literalValue?.declaredStringLength
+                    declaredType: event.declaredType ?? event.literalValue?.declaredType,
+                    declaredStringLength:
+                        event.declaredStringLength ?? event.literalValue?.declaredStringLength
                 };
             }),
         certainty: result.certainty,

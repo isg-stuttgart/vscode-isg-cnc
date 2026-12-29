@@ -392,6 +392,9 @@ function formatAssignedValue(value: string, certainty: ArithmeticCertainty): str
  * @returns Localized markdown describing the current or possible values.
  */
 function formatTrackedSymbolValue(state: ReturnType<typeof getSymbolStateAt>): string {
+    if (state.arrayElements && state.arrayDimensions) {
+        return formatTrackedArrayValue(state);
+    }
     if (state.certainty === ArithmeticCertainty.certain && state.values[0]) {
         return getLocale() === Locale.de
             ? `**Aktueller Wert:** \`${state.values[0].text}\``
@@ -407,6 +410,26 @@ function formatTrackedSymbolValue(state: ReturnType<typeof getSymbolStateAt>): s
     return getLocale() === Locale.de
         ? "**Wert:** zur Laufzeit bestimmt"
         : "**Value:** determined at runtime";
+}
+
+function formatTrackedArrayValue(state: ReturnType<typeof getSymbolStateAt>): string {
+    const isGerman = getLocale() === Locale.de;
+    const dimensions = state.arrayDimensions!.map(String).join(" × ");
+    const title = isGerman
+        ? `**Arraywerte (${dimensions}):**`
+        : `**Array values (${dimensions}):**`;
+    const elements = state.arrayElements!.map(element => {
+        const indices = element.indices.map(index => `[${index}]`).join("");
+        if (element.certainty === ArithmeticCertainty.unknown || element.values.length === 0) {
+            return `- \`${indices}\`: ${isGerman ? "zur Laufzeit bestimmt" : "determined at runtime"}`;
+        }
+        const values = element.values.map(value => `\`${value.text}\``).join(", ");
+        const suffix = element.certainty === ArithmeticCertainty.possible
+            ? (isGerman ? " (möglich)" : " (possible)")
+            : "";
+        return `- \`${indices}\`: ${values}${suffix}`;
+    });
+    return [title, ...elements].join("\n");
 }
 
 /**
