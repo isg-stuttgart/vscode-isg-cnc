@@ -673,7 +673,7 @@ label                                                       // a label to which 
 }
 
 data_type = 
-  $("BOOLEAN"/"SGN08"/"UNS08"/"SGN16"/"UNS16"/"SGN32"/"UNS32"/"REAL"/
+  $("BOOLEAN"/"SGN08"/"UNS08"/"SGN16"/"UNS16"/"SGN32"/"UNS32"/"REAL64"/"REAL"/
   ("STRING[" (("12"[0-6]) / ("1"[01][0-9]) / ([1-9][0-9]) / ([0-9]))  "]")) // STRING[i] with i = 1...126 (longer alternatives first so ordered choice reaches 100/110/120-126)
 
 

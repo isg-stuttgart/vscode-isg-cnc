@@ -11,6 +11,11 @@
   ; Multiline initializer values are parsed across \ continuations.
   V.L.Multiline[2][2] = [1, 2, \
                          3, 4]
+
+  ; Arrays without an initializer receive the documented default value for their type.
+  V.L.DefaultNumbers[2]
+  V.L.DefaultFlags[2] : BOOLEAN
+  V.L.DefaultNames[2] : STRING[20]
 #ENDVAR
 
 ; Valid constant index and valid computed index: no array diagnostic.
@@ -28,6 +33,9 @@ P6 = SIZEOF[V.L.Matrix, 3]
 P7 = EXIST[V.L.Matrix[0][0]]
 P8 = EXIST[V.L.Matrix[2][0]]
 P9 = EXIST[V.E.RuntimeValue]
+P10 = V.L.DefaultNumbers[1]
+P11 = V.L.DefaultFlags[0]
+P12 = V.L.DefaultNames[1]
 
 ; Element assignment changes only the selected element.
 V.L.Matrix[1][2] = 25

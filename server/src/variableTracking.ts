@@ -708,9 +708,16 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
             1
         );
 
+        const declaredType = parseVariableDataType(typeMatch?.text);
+        // A declaration without an initializer receives the documented type default for every element.
+        // Existing but incomplete initializers remain incomplete so diagnostics can report the mismatch.
+        const entries = valueMatch
+            ? initializer
+            : Array.from({ length: elementCount }, () => defaultValueForType(declaredType));
+
         // Convert each flat position to coordinates such as [0][1] and create one event for it.
-        for (let flatIndex = 0; flatIndex < Math.min(initializer.length, elementCount); flatIndex++) {
-            const initializerValue = initializer[flatIndex];
+        for (let flatIndex = 0; flatIndex < Math.min(entries.length, elementCount); flatIndex++) {
+            const initializerValue = entries[flatIndex];
             const initializerExpression = parseInitializerExpression(initializerValue);
             events.push({
                 ...common,
@@ -719,7 +726,7 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
                     coordinatesForFlatIndex(flatIndex, arrayDimensions)
                 ),
                 expression: initializerExpression,
-                declaredType: parseVariableDataType(typeMatch?.text),
+                declaredType,
                 declaredStringLength: stringLength ? Number(stringLength) : undefined,
                 literalValue: isTrackedLiteral(initializerValue)
                     ? { text: initializerValue }
@@ -728,14 +735,24 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
         }
         return events;
     }
+    const declaredType = parseVariableDataType(typeMatch?.text);
+    const scalarDefault = defaultValueForType(declaredType);
     return [{
         ...common,
         expression: findMatches(valueMatch?.content, MatchType.arithmeticExpression)[0],
-        literalValue: valueMatch && isTrackedLiteral(valueMatch.text.trim()) ? {
-            text: valueMatch.text.trim(),
-            declaredType: parseVariableDataType(typeMatch?.text),
-            declaredStringLength: stringLength ? Number(stringLength) : undefined
-        } : undefined
+        literalValue: valueMatch
+            ? isTrackedLiteral(valueMatch.text.trim())
+                ? {
+                    text: valueMatch.text.trim(),
+                    declaredType,
+                    declaredStringLength: stringLength ? Number(stringLength) : undefined
+                }
+                : undefined
+            : {
+                text: scalarDefault,
+                declaredType,
+                declaredStringLength: stringLength ? Number(stringLength) : undefined
+            }
     }];
 }
 
@@ -885,7 +902,15 @@ function parseVariableDataType(value: string | undefined): VariableDataType | un
     if (normalized.startsWith("STRING")) {
         return VariableDataType.string;
     }
+    if (normalized === "REAL64") {
+        return VariableDataType.real;
+    }
     return Object.values(VariableDataType).find(type => type === normalized);
+}
+
+/** Returns the CNC default value used for an array element without an initializer. */
+function defaultValueForType(type: VariableDataType | undefined): string {
+    return type === VariableDataType.string ? "\"\"" : "0";
 }
 
 /** Finds all matches of one type recursively. */

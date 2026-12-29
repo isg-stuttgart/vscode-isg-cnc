@@ -343,6 +343,63 @@ suite("Cycle parameter diagnostics", () => {
         );
     });
 
+    test("uses declared type defaults for arrays without initializers", () => {
+        const text = [
+            "#VAR",
+            "V.L.Numbers[2]",
+            "V.L.Flags[2] : BOOLEAN",
+            "V.L.Names[2] : STRING[20]",
+            "V.L.Real64Values[2] : REAL64",
+            "#ENDVAR"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 4, character: 7 };
+
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Numbers[1]", position).values[0].text,
+            "0"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Flags[1]", position).values[0].text,
+            "0"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Names[1]", position).values[0].text,
+            "\"\""
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Real64Values[1]", position).values[0].text,
+            "0"
+        );
+        assert.deepStrictEqual(
+            getDiagnostics(text).filter(item => item.code === "array-initializer-length"),
+            []
+        );
+    });
+
+    test("uses declared type defaults for scalar variables without initializers", () => {
+        const text = [
+            "#VAR",
+            "V.L.Number",
+            "V.L.Flag : BOOLEAN",
+            "V.L.Name : STRING[20]",
+            "V.L.Real64Value : REAL64",
+            "P100",
+            "#ENDVAR"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 6, character: 7 };
+
+        assert.strictEqual(getVariableStateAt(parseResults, "V.L.Number", position).values[0].text, "0");
+        assert.strictEqual(getVariableStateAt(parseResults, "V.L.Flag", position).values[0].text, "0");
+        assert.strictEqual(getVariableStateAt(parseResults, "V.L.Name", position).values[0].text, "\"\"");
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Real64Value", position).values[0].text,
+            "0"
+        );
+        assert.strictEqual(getVariableStateAt(parseResults, "P100", position).values[0].text, "0");
+    });
+
     test("supports multiline array initializers", () => {
         const text = [
             "#VAR",
