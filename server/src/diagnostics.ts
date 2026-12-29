@@ -301,14 +301,23 @@ function validateParameterValue(
                     return {
                         values: [],
                         certainty: ArithmeticCertainty.certain,
-                        arrayDimensions: state.arrayDimensions
+                        arrayDimensions: state.arrayDimensions,
+                        exists: true
                     };
                 }
                 if (state.issues?.length) {
                     return {
                         values: [],
                         certainty: ArithmeticCertainty.certain,
-                        issues: state.issues
+                        issues: state.issues,
+                        exists: false
+                    };
+                }
+                if (state.exists !== undefined && state.values.length === 0) {
+                    return {
+                        values: [],
+                        certainty: state.certainty,
+                        exists: state.exists
                     };
                 }
                 return state.values.length > 0 && !state.hasUnknownPath
@@ -316,7 +325,8 @@ function validateParameterValue(
                         values: state.values.map(value =>
                             quotedStringPattern(value.text) ? value.text : Number(value.text)
                         ),
-                        certainty: state.certainty
+                        certainty: state.certainty,
+                        exists: state.exists
                     }
                     : null;
             }
@@ -491,14 +501,23 @@ function getArithmeticDiagnostics(
                     return {
                         values: [],
                         certainty: ArithmeticCertainty.certain,
-                        arrayDimensions: state.arrayDimensions
+                        arrayDimensions: state.arrayDimensions,
+                        exists: true
                     };
                 }
                 if (state.issues?.length) {
                     return {
                         values: [],
                         certainty: ArithmeticCertainty.certain,
-                        issues: state.issues
+                        issues: state.issues,
+                        exists: false
+                    };
+                }
+                if (state.exists !== undefined && state.values.length === 0) {
+                    return {
+                        values: [],
+                        certainty: state.certainty,
+                        exists: state.exists
                     };
                 }
                 return state.values.length > 0 && !state.hasUnknownPath
@@ -506,7 +525,8 @@ function getArithmeticDiagnostics(
                         values: state.values.map(value =>
                             quotedStringPattern(value.text) ? value.text : Number(value.text)
                         ),
-                        certainty: state.certainty
+                        certainty: state.certainty,
+                        exists: state.exists
                     }
                     : null;
             }

@@ -60,6 +60,8 @@ export interface TrackedVariableState {
     arrayElements?: TrackedArrayElement[];
     /** Declared dimensions of a returned array. */
     arrayDimensions?: number[];
+    /** Whether the symbol or concrete element is known to exist. */
+    exists?: boolean;
 }
 
 export interface TrackedArrayElement {
@@ -205,14 +207,26 @@ export function getSymbolStateAt(
         arrayDefinitions,
         arraysWithUnknownAssignment
     );
-    const definition = arrayDefinitions.get(symbolName);
-    if (!definition) {
-        return resolved;
+    const baseName = symbolName.split("[", 1)[0];
+    const definition = arrayDefinitions.get(baseName);
+    const existence = resolved.issues?.length
+        ? false
+        : states.has(symbolName) || definition
+            ? true
+            : isLocallyDecidableSymbol(symbolName)
+                ? false
+                : undefined;
+    if (!definition || baseName !== symbolName) {
+        return {
+            ...resolved,
+            exists: existence
+        };
     }
 
     // Hover and direct queries of the base array name receive one overview of all concrete elements.
     return {
         ...resolved,
+        exists: true,
         arrayDimensions: definition.dimensions,
         arrayElements: enumerateArrayIndices(definition.dimensions).map(indices => {
             const element = getResolvedState(
@@ -331,7 +345,8 @@ function resolveArithmeticReferenceState(
         return {
             values: [],
             certainty: ArithmeticCertainty.certain,
-            arrayDimensions: arrayDefinitions.get(name)!.dimensions
+            arrayDimensions: arrayDefinitions.get(name)!.dimensions,
+            exists: true
         };
     }
     const symbolName = formatArraySymbolName(name, indices);
@@ -341,7 +356,45 @@ function resolveArithmeticReferenceState(
         arrayDefinitions,
         arraysWithUnknownAssignment
     );
-    return toArithmeticReferenceState(state);
+    const reference = toArithmeticReferenceState(state);
+    if (reference) {
+        reference.exists = !reference.issues?.length;
+        return reference;
+    }
+    if (states.has(symbolName)) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.unknown,
+            exists: true
+        };
+    }
+    const arrayDefinition = arrayDefinitions.get(name);
+    if (arrayDefinition
+        && indices?.length === arrayDefinition.dimensions.length
+        && indices.every((index, dimension) =>
+            Number.isInteger(index)
+            && index >= 0
+            && index < arrayDefinition.dimensions[dimension]
+        )) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.unknown,
+            exists: true
+        };
+    }
+    if (isLocallyDecidableSymbol(name)) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.certain,
+            exists: false
+        };
+    }
+    return null;
+}
+
+/** Local declarations and P-parameters can be proven absent; external symbols cannot. */
+function isLocallyDecidableSymbol(name: string): boolean {
+    return /^P\d+$/.test(name) || /^V\.(P|S|L|CYC)\./.test(name);
 }
 
 /**
@@ -785,23 +838,32 @@ function toArithmeticReferenceState(state: TrackedVariableState | undefined): Ar
         return {
             values: [],
             certainty: ArithmeticCertainty.certain,
-            issues: state.issues
+            issues: state.issues,
+            exists: false
         };
     }
     if (state.arrayDimensions) {
         return {
             values: [],
             certainty: ArithmeticCertainty.certain,
-            arrayDimensions: state.arrayDimensions
+            arrayDimensions: state.arrayDimensions,
+            exists: true
         };
     }
     if (state.values.length === 0 || state.hasUnknownPath) {
-        return null;
+        return state.exists === undefined
+            ? null
+            : {
+                values: [],
+                certainty: state.certainty,
+                exists: state.exists
+            };
     }
     return {
         values: state.values.map(value => isQuotedString(value.text) ? value.text : Number(value.text)),
         certainty: state.certainty,
-        issues: state.issues
+        issues: state.issues,
+        exists: state.exists ?? true
     };
 }
 

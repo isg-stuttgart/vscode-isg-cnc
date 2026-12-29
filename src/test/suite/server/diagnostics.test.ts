@@ -412,6 +412,47 @@ suite("Cycle parameter diagnostics", () => {
         assert.strictEqual(diagnostics[0].code, "cycle-parameter-value");
     });
 
+    test("evaluates EXIST for local scalars and arrays", () => {
+        const text = [
+            "#VAR",
+            "V.L.Value = 5",
+            "V.L.Values[2] = [10, 20]",
+            "#ENDVAR",
+            "P1 = EXIST[V.L.Value]",
+            "P2 = EXIST[V.L.Missing]",
+            "P3 = EXIST[V.L.Values[1]]",
+            "P4 = EXIST[V.L.Values[2]]",
+            "P5 = EXIST[P99]",
+            "P6 = EXIST[V.E.RuntimeValue]"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 9, character: 30 };
+
+        assert.strictEqual(getVariableStateAt(parseResults, "P1", position).values[0].text, "1");
+        assert.strictEqual(getVariableStateAt(parseResults, "P2", position).values[0].text, "0");
+        assert.strictEqual(getVariableStateAt(parseResults, "P3", position).values[0].text, "1");
+        assert.strictEqual(getVariableStateAt(parseResults, "P4", position).values[0].text, "0");
+        assert.strictEqual(getVariableStateAt(parseResults, "P5", position).values[0].text, "0");
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "P6", position).certainty,
+            ArithmeticCertainty.unknown
+        );
+    });
+
+    test("evaluates EXIST inside cycle parameters", () => {
+        const text = [
+            "#VAR",
+            "V.L.Value = 5",
+            "#ENDVAR",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=EXIST[V.L.Value]]",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=EXIST[V.L.Missing]]"
+        ].join("\n");
+        const diagnostics = getDiagnostics(text);
+
+        assert.strictEqual(diagnostics.length, 1);
+        assert.strictEqual(diagnostics[0].code, "cycle-parameter-value");
+    });
+
     test("evaluates array elements in cycle diagnostics", () => {
         const text = [
             "#VAR",

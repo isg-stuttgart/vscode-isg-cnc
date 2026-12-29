@@ -20,11 +20,14 @@ P3 = P20[1]
 
 ; Array elements participate in ordinary arithmetic evaluation.
 L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Matrix[1][1] * 5]
-
+SIZEOF[w, f]
 ; SIZEOF reads one dimension of a declared array. Missing dimensions return -1.
 P4 = SIZEOF[V.L.Matrix]
 P5 = SIZEOF[V.L.Matrix, 2]
 P6 = SIZEOF[V.L.Matrix, 3]
+P7 = EXIST[V.L.Matrix[0][0]]
+P8 = EXIST[V.L.Matrix[2][0]]
+P9 = EXIST[V.E.RuntimeValue]
 
 ; Element assignment changes only the selected element.
 V.L.Matrix[1][2] = 25

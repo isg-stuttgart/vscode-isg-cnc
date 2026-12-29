@@ -82,6 +82,8 @@ export interface ArithmeticReferenceState {
     issues?: ArithmeticIssue[];
     /** Declared array dimensions, available when the reference names an array base. */
     arrayDimensions?: number[];
+    /** Whether the referenced symbol or concrete array element is known to exist. */
+    exists?: boolean;
 }
 
 /** A proven problem while evaluating an arithmetic expression. */
@@ -315,6 +317,9 @@ function evaluateFunction(node: FunctionNode, resolveReference: ResolveReference
     if (node.name.toUpperCase() === "SIZEOF") {
         return evaluateSizeOf(node.arguments, resolveReference);
     }
+    if (node.name.toUpperCase() === "EXIST") {
+        return evaluateExist(node.arguments, resolveReference);
+    }
     const evaluatedArguments = node.arguments.map(argument => evaluateNode(argument, resolveReference));
     const issues = evaluatedArguments.flatMap(argument => argument.issues);
     if (evaluatedArguments.some(argument =>
@@ -411,6 +416,93 @@ function evaluateSizeOf(
             ? ArithmeticCertainty.possible
             : ArithmeticCertainty.certain,
         issues: dimensionResult.issues
+    };
+}
+
+/**
+ * Evaluates EXIST for locally provable V-variables and P-parameters.
+ *
+ * `EXIST` tests a symbol name; it does not read the symbol's value. This is important for arrays:
+ * the array element must be selected with valid indices before its existence can be checked.
+ *
+ * Locally declared V-variables and P-parameters return TRUE (1) or FALSE (0). External symbols and
+ * symbols controlled at runtime remain unknown because the editor cannot prove their current state.
+ */
+function evaluateExist(
+    arguments_: ArithmeticNode[],
+    resolveReference: ResolveReference
+): ArithmeticEvaluation {
+    // EXIST supports exactly one argument, for example EXIST[V.L.Value] or EXIST[P10[0]].
+    if (arguments_.length !== 1) {
+        return issueEvaluation(ArithmeticExpressionErrorCode.functionArguments, {
+            functionName: "EXIST",
+            expectedArguments: 1
+        });
+    }
+
+    // A numeric or non-symbol expression cannot be used as an existence target.
+    const target = arguments_[0];
+    if (target.kind !== "reference" || !target.reference.name) {
+        return unknownEvaluation();
+    }
+
+    const content = target.reference.content as {
+        arrayIndices?: ArithmeticNode[];
+    } | null;
+    const arrayIndices = content?.arrayIndices ?? [];
+
+    // Scalar symbols can be answered directly from tracking metadata.
+    if (arrayIndices.length === 0) {
+        const state = resolveReference(target.reference.name);
+        return state?.exists === undefined
+            ? unknownEvaluation()
+            : valueEvaluation([state.exists ? 1 : 0]);
+    }
+
+    // Array indices are normal arithmetic expressions, for example A[P1 + 1].
+    const evaluatedIndices = arrayIndices.map(index => evaluateNode(index, resolveReference));
+    const issues = evaluatedIndices.flatMap(index => index.issues);
+
+    // If one index is runtime-dependent, no single element can be selected safely.
+    if (evaluatedIndices.some(index =>
+        index.certainty === ArithmeticCertainty.unknown || index.values.length === 0
+    )) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.unknown,
+            issues: uniqueIssues(issues)
+        };
+    }
+
+    // Build every possible coordinate combination for control-flow-dependent index values.
+    const indexGroups = cartesianProduct(evaluatedIndices.map(index => index.values));
+    const results: ArithmeticPrimitive[] = [];
+    for (const group of indexGroups) {
+        const numericIndices = group.map(requireNumber);
+
+        // Non-integer coordinates cannot identify a valid array element.
+        if (numericIndices.some(index => index === null || !Number.isInteger(index))) {
+            results.push(0);
+            continue;
+        }
+
+        // The tracking layer validates dimensions and bounds and reports whether the element exists.
+        const state = resolveReference(target.reference.name, numericIndices as number[]);
+        if (!state || state.exists === undefined) {
+            return unknownEvaluation();
+        }
+        results.push(state.exists ? 1 : 0);
+    }
+
+    // Multiple coordinates can produce both TRUE and FALSE, so the result is then "possible".
+    return {
+        values: uniquePrimitives(results),
+        certainty: evaluatedIndices.some(index =>
+            index.certainty === ArithmeticCertainty.possible
+        ) || results.length > 1
+            ? ArithmeticCertainty.possible
+            : ArithmeticCertainty.certain,
+        issues: uniqueIssues(issues)
     };
 }
 

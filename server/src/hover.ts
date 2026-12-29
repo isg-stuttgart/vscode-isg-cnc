@@ -359,7 +359,23 @@ function getCycleParameterValueHover(
                 return {
                     values: [],
                     certainty: ArithmeticCertainty.certain,
-                    arrayDimensions: state.arrayDimensions
+                    arrayDimensions: state.arrayDimensions,
+                    exists: true
+                };
+            }
+            if (state.issues?.length) {
+                return {
+                    values: [],
+                    certainty: ArithmeticCertainty.certain,
+                    issues: state.issues,
+                    exists: false
+                };
+            }
+            if (state.exists !== undefined && state.values.length === 0) {
+                return {
+                    values: [],
+                    certainty: state.certainty,
+                    exists: state.exists
                 };
             }
             return state.values.length > 0 && !state.hasUnknownPath
@@ -367,7 +383,8 @@ function getCycleParameterValueHover(
                     values: state.values.map(value =>
                         /^".*"$/.test(value.text) ? value.text : Number(value.text)
                     ),
-                    certainty: state.certainty
+                    certainty: state.certainty,
+                    exists: state.exists
                 }
                 : null;
         }

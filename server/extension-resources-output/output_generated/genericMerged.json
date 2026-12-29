@@ -8916,6 +8916,48 @@
     "defaultValue": null
   },
   {
+    "label": "SIZEOF",
+    "linkid": "206014219",
+    "shortDescription": {
+      "de-DE": "Größe einer Array-Dimension bestimmen",
+      "en-GB": "Determine the size of an array dimension"
+    },
+    "sublinks": null,
+    "kind": "Function",
+    "completionText": "SIZEOF[${1:Array}${2:, ${3:Dimension}}]",
+    "filterText": "SIZEOF",
+    "hoverText": {
+      "de-DE": "### SIZEOF\n\nBestimmt die Größe einer Array-Dimension.\n\n```nc\nP1 = SIZEOF[V.L.Array]\nP2 = SIZEOF[V.L.Array, 2]\n```\n\nOhne Dimensionsangabe wird die erste Dimension verwendet. Bei einer nicht vorhandenen Dimension oder einem Nicht-Array ist das Ergebnis `-1`.",
+      "en-GB": "### SIZEOF\n\nDetermines the size of an array dimension.\n\n```nc\nP1 = SIZEOF[V.L.Array]\nP2 = SIZEOF[V.L.Array, 2]\n```\n\nWithout a dimension argument, the first dimension is used. The result is `-1` for a missing dimension or a non-array symbol."
+    },
+    "hoverTrigger": [
+      "SIZEOF",
+      "SIZEOF\\[[^\\]]*\\]"
+    ],
+    "defaultValue": null
+  },
+  {
+    "label": "EXIST",
+    "linkid": "206014219",
+    "shortDescription": {
+      "de-DE": "Prüft, ob ein Symbol verfügbar ist",
+      "en-GB": "Checks whether a symbol is available"
+    },
+    "sublinks": null,
+    "kind": "Function",
+    "completionText": "EXIST[${1:Symbol}]",
+    "filterText": "EXIST",
+    "hoverText": {
+      "de-DE": "### EXIST\n\nPrüft, ob eine Variable, ein Parameter, eine M-/H-Funktion oder ein Makro verfügbar ist. Ein vorhandenes Symbol ergibt `1`, ein fehlendes Symbol `0`.\n\n```nc\n$IF EXIST[V.L.Array[0]] == TRUE\n```\n\nBei Arrays muss ein gültiger Index angegeben werden. Externe oder nicht lokal auflösbare Symbole bleiben zur Laufzeit abhängig.",
+      "en-GB": "### EXIST\n\nChecks whether a variable, parameter, M/H function, or macro is available. An existing symbol returns `1`; a missing symbol returns `0`.\n\n```nc\n$IF EXIST[V.L.Array[0]] == TRUE\n```\n\nArrays require a valid index. External or other runtime-dependent symbols remain unknown."
+    },
+    "hoverTrigger": [
+      "EXIST",
+      "EXIST\\[[^\\]]*\\]"
+    ],
+    "defaultValue": null
+  },
+  {
     "label": "V.A.variables",
     "linkid": null,
     "shortDescription": {
