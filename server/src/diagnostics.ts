@@ -297,6 +297,13 @@ function validateParameterValue(
                     symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                     valuePosition(expression)
                 );
+                if (state.arrayDimensions) {
+                    return {
+                        values: [],
+                        certainty: ArithmeticCertainty.certain,
+                        arrayDimensions: state.arrayDimensions
+                    };
+                }
                 if (state.issues?.length) {
                     return {
                         values: [],
@@ -480,6 +487,13 @@ function getArithmeticDiagnostics(
                     symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                     valuePosition(expression)
                 );
+                if (state.arrayDimensions) {
+                    return {
+                        values: [],
+                        certainty: ArithmeticCertainty.certain,
+                        arrayDimensions: state.arrayDimensions
+                    };
+                }
                 if (state.issues?.length) {
                     return {
                         values: [],

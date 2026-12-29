@@ -80,6 +80,8 @@ export interface ArithmeticReferenceState {
     certainty: ArithmeticCertainty;
     /** Structural issues such as invalid array dimensions or bounds. */
     issues?: ArithmeticIssue[];
+    /** Declared array dimensions, available when the reference names an array base. */
+    arrayDimensions?: number[];
 }
 
 /** A proven problem while evaluating an arithmetic expression. */
@@ -309,6 +311,10 @@ function evaluateBinary(node: BinaryNode, resolveReference: ResolveReference): A
  * @returns All possible function results and domain or arity issues.
  */
 function evaluateFunction(node: FunctionNode, resolveReference: ResolveReference): ArithmeticEvaluation {
+    // SIZEOF reads declaration metadata and therefore cannot use the normal numeric argument path.
+    if (node.name.toUpperCase() === "SIZEOF") {
+        return evaluateSizeOf(node.arguments, resolveReference);
+    }
     const evaluatedArguments = node.arguments.map(argument => evaluateNode(argument, resolveReference));
     const issues = evaluatedArguments.flatMap(argument => argument.issues);
     if (evaluatedArguments.some(argument =>
@@ -331,6 +337,80 @@ function evaluateFunction(node: FunctionNode, resolveReference: ResolveReference
         values: uniquePrimitives(values),
         certainty: mergeCertainties(evaluatedArguments.map(argument => argument.certainty), values.length),
         issues: uniqueIssues(issues)
+    };
+}
+
+/**
+ * Evaluates SIZEOF from a local symbol's declared dimensions.
+ *
+ * The dimension argument is one-based. Omitting it selects the first dimension; asking for a
+ * missing dimension or a non-array symbol returns -1, as documented by the CNC.
+ */
+function evaluateSizeOf(
+    arguments_: ArithmeticNode[],
+    resolveReference: ResolveReference
+): ArithmeticEvaluation {
+    // SIZEOF accepts an array name and optionally a one-based dimension number.
+    if (arguments_.length < 1 || arguments_.length > 2) {
+        return issueEvaluation(ArithmeticExpressionErrorCode.functionArguments, {
+            functionName: "SIZEOF",
+            expectedArguments: arguments_.length < 1 ? 1 : 2
+        });
+    }
+
+    // The first argument must be a symbol, not an already evaluated numeric expression.
+    const arrayNode = arguments_[0];
+    if (arrayNode.kind !== "reference" || !arrayNode.reference.name) {
+        return valueEvaluation([-1]);
+    }
+
+    // Omitting the second argument means dimension 1; otherwise evaluate it normally.
+    const dimensionResult = arguments_.length === 1
+        ? valueEvaluation([1])
+        : evaluateNode(arguments_[1], resolveReference);
+
+    // A runtime-dependent dimension cannot be answered statically.
+    if (dimensionResult.certainty === ArithmeticCertainty.unknown
+        || dimensionResult.values.length === 0) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.unknown,
+            issues: dimensionResult.issues
+        };
+    }
+
+    // CNC returns -1 for invalid dimension values rather than reporting an arithmetic-domain error.
+    if (dimensionResult.values.some(value =>
+        typeof value !== "number" || !Number.isInteger(value)
+    )) {
+        return valueEvaluation([-1]);
+    }
+
+    // Ask the tracking layer for declaration metadata instead of reading array element values.
+    const referenceState = resolveReference(arrayNode.reference.name);
+    if (!referenceState) {
+        return unknownEvaluation();
+    }
+
+    // Known scalars and symbols without array dimensions also return -1.
+    const dimensions = referenceState.arrayDimensions;
+    if (!dimensions) {
+        return valueEvaluation([-1]);
+    }
+
+    // Convert each possible one-based dimension number to its declared size.
+    const sizes = dimensionResult.values.map(value => {
+        const dimension = Number(value);
+        return dimension >= 1 && dimension <= dimensions.length
+            ? dimensions[dimension - 1]
+            : -1;
+    });
+    return {
+        values: uniquePrimitives(sizes),
+        certainty: dimensionResult.certainty === ArithmeticCertainty.possible || sizes.length > 1
+            ? ArithmeticCertainty.possible
+            : ArithmeticCertainty.certain,
+        issues: dimensionResult.issues
     };
 }
 

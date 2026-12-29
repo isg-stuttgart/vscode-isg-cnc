@@ -384,6 +384,34 @@ suite("Cycle parameter diagnostics", () => {
         assert.ok(diagnostics.some(item => String(item.message).includes("expects 2")));
     });
 
+    test("evaluates SIZEOF for declared arrays", () => {
+        const text = [
+            "#VAR",
+            "V.L.Matrix[2][3] = [1, 2, 3, 4, 5, 6]",
+            "V.L.Value = 5",
+            "P99[3][4] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]",
+            "#ENDVAR",
+            "P1 = SIZEOF[V.L.Matrix]",
+            "P2 = SIZEOF[V.L.Matrix, 2]",
+            "P3 = SIZEOF[V.L.Matrix, 3]",
+            "P4 = SIZEOF[V.L.Value]",
+            "P5 = SIZEOF[P99, 2]",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=P1 + P2]",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=SIZEOF[V.L.Matrix, 3]]"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 11, character: 20 };
+
+        assert.strictEqual(getVariableStateAt(parseResults, "P1", position).values[0].text, "2");
+        assert.strictEqual(getVariableStateAt(parseResults, "P2", position).values[0].text, "3");
+        assert.strictEqual(getVariableStateAt(parseResults, "P3", position).values[0].text, "-1");
+        assert.strictEqual(getVariableStateAt(parseResults, "P4", position).values[0].text, "-1");
+        assert.strictEqual(getVariableStateAt(parseResults, "P5", position).values[0].text, "4");
+        const diagnostics = getDiagnostics(text);
+        assert.strictEqual(diagnostics.length, 1);
+        assert.strictEqual(diagnostics[0].code, "cycle-parameter-value");
+    });
+
     test("evaluates array elements in cycle diagnostics", () => {
         const text = [
             "#VAR",

@@ -153,14 +153,13 @@ export function getSymbolStateAt(
         // The index itself may be an ordinary arithmetic expression.
         const evaluateTargetIndex = (expression: unknown) => {
             const resolveIndexReference = (name: string, indices?: number[]) => {
-                const symbolName = formatArraySymbolName(name, indices);
-                const state = getResolvedState(
-                    symbolName,
+                return resolveArithmeticReferenceState(
+                    name,
+                    indices,
                     states,
                     arrayDefinitions,
                     arraysWithUnknownAssignment
                 );
-                return toArithmeticReferenceState(state);
             };
             return evaluateArithmeticExpression(expression, resolveIndexReference);
         };
@@ -318,6 +317,31 @@ function unknownState(issues?: TrackedVariableState["issues"]): TrackedVariableS
         hasUnknownPath: true,
         issues
     };
+}
+
+function resolveArithmeticReferenceState(
+    name: string,
+    indices: number[] | undefined,
+    states: Map<string, TrackedVariableState>,
+    arrayDefinitions: Map<string, ArrayDefinition>,
+    arraysWithUnknownAssignment: Set<string>
+): ArithmeticReferenceState | null {
+    // Metadata functions such as SIZEOF query the array base name without selecting an element.
+    if (!indices?.length && arrayDefinitions.has(name)) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.certain,
+            arrayDimensions: arrayDefinitions.get(name)!.dimensions
+        };
+    }
+    const symbolName = formatArraySymbolName(name, indices);
+    const state = getResolvedState(
+        symbolName,
+        states,
+        arrayDefinitions,
+        arraysWithUnknownAssignment
+    );
+    return toArithmeticReferenceState(state);
 }
 
 /**
@@ -728,12 +752,13 @@ function evaluateEventValue(
     }
     const result = evaluateArithmeticExpression(
         event.expression.content,
-        (symbolName, indices) => toArithmeticReferenceState(getResolvedState(
-            formatArraySymbolName(symbolName, indices),
+        (symbolName, indices) => resolveArithmeticReferenceState(
+            symbolName,
+            indices,
             states,
             arrayDefinitions,
             arraysWithUnknownAssignment
-        ))
+        )
     );
     return {
         values: result.certainty === ArithmeticCertainty.unknown
@@ -761,6 +786,13 @@ function toArithmeticReferenceState(state: TrackedVariableState | undefined): Ar
             values: [],
             certainty: ArithmeticCertainty.certain,
             issues: state.issues
+        };
+    }
+    if (state.arrayDimensions) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.certain,
+            arrayDimensions: state.arrayDimensions
         };
     }
     if (state.values.length === 0 || state.hasUnknownPath) {

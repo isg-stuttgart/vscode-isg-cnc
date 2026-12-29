@@ -355,6 +355,13 @@ function getCycleParameterValueHover(
                 symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                 new Position(expression.location.start.line - 1, expression.location.start.column - 1)
             );
+            if (state.arrayDimensions) {
+                return {
+                    values: [],
+                    certainty: ArithmeticCertainty.certain,
+                    arrayDimensions: state.arrayDimensions
+                };
+            }
             return state.values.length > 0 && !state.hasUnknownPath
                 ? {
                     values: state.values.map(value =>
