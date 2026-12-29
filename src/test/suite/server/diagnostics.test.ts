@@ -14,6 +14,7 @@ import { Locale, updateSettings } from "../../../../server/src/config";
 import { getParseResults } from "../../../../server/src/parsingResults";
 import { findMatchesWithinPrgTree } from "../../../../server/src/parserSearching";
 import { MatchType } from "../../../../server/src/matchTypes";
+import { ArithmeticCertainty } from "../../../../server/src/arithmeticExpressions";
 
 suite("Cycle parameter diagnostics", () => {
     test("parser exposes cycle parameter values as matches", () => {
@@ -60,6 +61,40 @@ suite("Cycle parameter diagnostics", () => {
         assert.strictEqual(assignments[0].name, "V.L.X");
         assert.deepStrictEqual(values.map(value => value.text.trim()), ["5", "0"]);
         assert.deepStrictEqual(types.map(type => type.text), ["REAL"]);
+    });
+
+    test("parser retains array dimensions and index expressions", () => {
+        const parseResults = getParseResults([
+            "#VAR",
+            "V.L.Values[2][3] : REAL = [10, 20, 30, 40, 50, 60]",
+            "P20[4] = [1, 2, 3, 4]",
+            "#ENDVAR",
+            "V.L.Values[1][P1 + 1] = 42",
+            "P20[2] = V.L.Values[0][1]"
+        ].join("\n"));
+        const declarations = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.varDeclaration]
+        );
+        const assignments = findMatchesWithinPrgTree(
+            parseResults.results.fileTree,
+            [MatchType.variableAssignment, MatchType.programParameterAssignment]
+        );
+
+        // The full source remains on the match, while the base symbol is kept in `name`.
+        // This separation lets definition lookup use V.L.Values/P20 and value tracking use [indices].
+        assert.deepStrictEqual(declarations.map(match => match.text), [
+            "V.L.Values[2][3] : REAL = [10, 20, 30, 40, 50, 60]",
+            "P20[4] = [1, 2, 3, 4]"
+        ]);
+        assert.deepStrictEqual(assignments.map(match => match.name), [
+            "V.L.Values",
+            "P20"
+        ]);
+        assert.deepStrictEqual(assignments.map(match => match.content[0].text), [
+            "V.L.Values[1][P1 + 1]",
+            "P20[2]"
+        ]);
     });
 
     test("accepts valid literal and variable values", () => {
@@ -225,6 +260,107 @@ suite("Cycle parameter diagnostics", () => {
 
         assert.strictEqual(state.values[0].declaredType, VariableDataType.string);
         assert.strictEqual(state.values[0].declaredStringLength, 20);
+    });
+
+    test("tracks multidimensional V- and P-array elements", () => {
+        const text = [
+            "#VAR",
+            "V.L.Values[2][3] : REAL = [1, 2, 3, 4, 5, 6]",
+            "P20[2] = [10, 20]",
+            "P1 = 0",
+            "#ENDVAR",
+            "P1 = 1",
+            "V.L.Values[1][P1 + 1] = 42",
+            "P20[P1] = V.L.Values[1][0]"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 7, character: 35 };
+
+        // Initializer entries are mapped row-major: [1][0] follows the first three entries.
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[1][0]", position).values[0].text,
+            "4"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[1][2]", position).values[0].text,
+            "42"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "P20[1]", position).values[0].text,
+            "4"
+        );
+    });
+
+    test("keeps array initializer positions when one element is dynamic", () => {
+        const text = [
+            "#VAR",
+            "V.L.Values[3] = [1, V.P.Runtime, 3]",
+            "#ENDVAR"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 2, character: 30 };
+
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[0]", position).values[0].text,
+            "1"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[1]", position).certainty,
+            ArithmeticCertainty.unknown
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[2]", position).values[0].text,
+            "3"
+        );
+    });
+
+    test("evaluates array elements in cycle diagnostics", () => {
+        const text = [
+            "#VAR",
+            "V.L.Values[2] = [0, -1]",
+            "#ENDVAR",
+            "L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Values[1]]"
+        ].join("\n");
+
+        const diagnostics = getDiagnostics(text);
+        assert.strictEqual(diagnostics.length, 1);
+        assert.strictEqual(diagnostics[0].code, "cycle-parameter-value");
+    });
+
+    test("reports statically invalid array accesses", () => {
+        const text = [
+            "#VAR",
+            "V.L.Values[2][3] = [1, 2, 3, 4, 5, 6]",
+            "P1 = 0",
+            "#ENDVAR",
+            "P2 = V.L.Values[2][0]",
+            "P3 = V.L.Values[1]",
+            "P4 = V.L.Values[1][1.5]",
+            "V.L.Values[0][3] = 9"
+        ].join("\n");
+
+        const diagnostics = getDiagnostics(text)
+            .filter(item => item.code === "arithmetic-expression-domain");
+
+        // All three failures are provable from the local declaration. Each remains attached to the
+        // expression so subsequent lines continue to be parsed and diagnosed independently.
+        assert.strictEqual(diagnostics.length, 4);
+        assert.ok(diagnostics.some(item => String(item.message).includes("0..1")));
+        assert.ok(diagnostics.some(item => String(item.message).includes("expects 2")));
+        assert.ok(diagnostics.some(item => String(item.message).includes("non-negative integer")));
+    });
+
+    test("reports arrays with more than four dimensions but leaves dynamic indices unknown", () => {
+        const text = [
+            "#VAR",
+            "V.L.TooMany[1][1][1][1][1] = [1]",
+            "#ENDVAR",
+            "P1 = V.L.TooMany[V.P.Runtime][0][0][0][0]"
+        ].join("\n");
+
+        const diagnostics = getDiagnostics(text);
+        assert.ok(diagnostics.some(item => item.code === "array-dimension-limit"));
+        assert.ok(!diagnostics.some(item => item.code === "arithmetic-expression-domain"));
     });
 
     test("rejects invalid custom cycle metadata without replacing active metadata", () => {

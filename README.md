@@ -43,7 +43,7 @@ Visual Studio Code V1.73.1 or higher
 ## Feature Listing
   ### Editing
   - Snippets and Hover information for ISG Cycle Calls and their parameters
-  - Diagnostics for unknown or missing cycle parameters, missing values, type errors, and values outside their documented ranges
+  - Diagnostics for unknown or missing cycle parameters, missing values, type errors, values outside their documented ranges, and invalid V-/P-array dimensions or accesses
   - Locally trackable variable values are resolved for cycle diagnostics and displayed in hover information
   - Code completion
   - Code formatting

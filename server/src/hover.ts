@@ -36,11 +36,13 @@ export function getHoverInformation(position: Position, textDocument: TextDocume
     const ast = parseResults.results.fileTree;
     const surroundingPParameter = getSurroundingSymbol(textDocument.getText(), position);
     if (surroundingPParameter?.startsWith("P")) {
+        const parameterMatch = findSymbolMatchAtPosition(ast, position);
         return getPParameterHover(
             surroundingPParameter,
             position,
             textDocument,
-            parseResults
+            parseResults,
+            parameterMatch
         );
     }
     const surroundingVar = getSurroundingVar(textDocument.getText(), position);
@@ -347,10 +349,10 @@ function getCycleParameterValueHover(
 
     const result = evaluateArithmeticExpression(
         expression.content,
-        symbolName => {
+        (symbolName, indices) => {
             const state = getSymbolStateAt(
                 parseResults,
-                symbolName,
+                symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                 new Position(expression.location.start.line - 1, expression.location.start.column - 1)
             );
             return state.values.length > 0 && !state.hasUnknownPath
@@ -420,7 +422,8 @@ function getPParameterHover(
     parameterName: string,
     position: Position,
     textDocument: TextDocument,
-    parseResults: ParseResults
+    parseResults: ParseResults,
+    parameterMatch: Match | null
 ): Hover {
     const lineText = textDocument.getText().split(/\r\n|\r|\n/)[position.line] ?? "";
     const start = lineText.indexOf(parameterName);
@@ -428,7 +431,9 @@ function getPParameterHover(
         contents: {
             kind: "markdown",
             value: `**${parameterName}** (P-Parameter)\n\n${formatTrackedSymbolValue(
-                getSymbolStateAt(parseResults, parameterName, position)
+                parameterMatch
+                    ? getSymbolStateAtMatch(parseResults, parameterMatch)
+                    : getSymbolStateAt(parseResults, parameterName, position)
             )}`
         },
         range: {

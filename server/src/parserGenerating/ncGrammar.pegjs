@@ -275,7 +275,7 @@ plaintext_block "plaintext_block"                           // a block containin
 
 var_block "var_block"                                       // a block of variable declarations
 = content:("#VAR" 
-  (n_command/grayline/(!endvar_line (var_dec/non_linebreak)))*
+  (n_command/grayline/(!endvar_line (var_dec/parameter_dec/non_linebreak)))*
   grayspaces "#ENDVAR"){
   numberableLinesUnsorted.add(location().start.line);
   numberableLinesUnsorted.add(location().end.line);
@@ -283,7 +283,7 @@ var_block "var_block"                                       // a block of variab
 }
 
 var_dec                                                     // var declaration
-= content:(id:var_dec_name $(var_index?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
+= content:(id:var_dec_name $(array_dimensions?) declaredType:(grayspaces ":" grayspaces variable_type grayspaces)? variable_initialization?){
   numberableLinesUnsorted.add(location().start.line);
   const matchLocation = location();
   const matchText = text();
@@ -293,9 +293,33 @@ var_dec                                                     // var declaration
   return new Match(types.varDeclaration, content, matchLocation, matchText.trimEnd(), content[0])
 }
 
+// Scalar P-parameters may still be assigned implicitly, but parameter arrays must be declared.
+// Reuse varDeclaration so tracking, hover, and declaration lookup can handle both symbol kinds.
+parameter_dec
+= content:(parameterName:$("P" non_neg_integer) $(array_dimensions?) variable_initialization?) {
+  numberableLinesUnsorted.add(location().start.line);
+  const matchLocation = location();
+  const matchText = text();
+  const trailingWhitespace = matchText.length - matchText.trimEnd().length;
+  matchLocation.end.offset -= trailingWhitespace;
+  matchLocation.end.column -= trailingWhitespace;
+  return new Match(
+    types.varDeclaration,
+    content,
+    matchLocation,
+    matchText.trimEnd(),
+    content[0]
+  );
+}
 
-var_index
-= ("." name)/(("[" integer "]")*)
+
+array_dimensions
+= ("[" integer "]")+
+
+array_index
+= "[" grayspaces expression:expression grayspaces "]" {
+  return expression;
+}
 
 variable_type
 = type:data_type {
@@ -368,13 +392,25 @@ parameter_trash_token "parameter_trash_token"
 = $(!(grayspace/var/"]") .)+
 
 var
-=id:var_name $var_index?{
-  return new Match(types.variable, id, location(), text(), id.name);
+= id:var_name indexes:array_index* {
+  return new Match(
+    types.variable,
+    { base: id, arrayIndices: indexes },
+    location(),
+    text(),
+    id.name
+  );
 }
 
 program_parameter
-= "P" number:non_neg_integer indexes:$var_index? {
-  return new Match(types.programParameter, null, location(), text(), "P" + number + indexes);
+= "P" number:non_neg_integer indexes:array_index* {
+  return new Match(
+    types.programParameter,
+    { baseName: "P" + number, arrayIndices: indexes },
+    location(),
+    text(),
+    "P" + number
+  );
 }
 
 stop_trashing
@@ -451,7 +487,7 @@ cycle_call_param_multiline
 (cycle_call_param_line "\\" whitespaces linebreak           // at least one line extended by \   
 ((cycle_call_param_line "\\" whitespaces linebreak)         // any lines extended by \
 / grayline)*                                                // or white/comment lines
-cycle_call_param_line linebreak?){             
+cycle_call_param_line linebreak?){
 	return new Match(types.multiline, content, location(), text(), null);
 }
 
@@ -482,9 +518,13 @@ cycle_call_param_line_trash_token                           // trashes non-relev
 // Expressions enter at the lowest-precedence rule. Each following rule delegates to the next
 // higher-precedence rule, so 1 + 2 * 3 becomes 1 + (2 * 3) while preserving CNC operator priority.
 arithmetic_expression
-= expression:logical_or {
+= expression:expression {
   return new Match(types.arithmeticExpression, expression, location(), text(), null);
 }
+
+// Public entry point for expression syntax; logical_or is only the lowest-precedence operator level.
+expression
+= logical_or
 
 // Binary rules collect one "left" operand and zero or more "operator + right operand" items in
 // "rest". buildBinaryExpression folds them left-to-right into a nested binary-expression AST.
@@ -551,7 +591,7 @@ unary
 // Primary expressions are indivisible operands. Square brackets group an expression.
 primary
 = arithmetic_function
-/ grayspaces "[" grayspaces expression:logical_or grayspaces "]" {
+/ grayspaces "[" grayspaces expression:expression grayspaces "]" {
   return expression;
 }
 / value:number {
@@ -585,7 +625,7 @@ indexed_unknown_reference
   return new Match(types.arithmeticSymbol, null, location(), text(), name + indices);
 }
 
-// Function arguments reuse logical_or, which means every argument accepts the complete expression
+// Function arguments reuse expression, which means every argument accepts the complete expression
 // grammar. Commas separate arguments; the parser does not constrain function-specific arity.
 arithmetic_function
 = name:$(
@@ -595,7 +635,7 @@ arithmetic_function
   "INT" / "FRACT" / "ROUND" / "CEIL" / "FLOOR" /
   "MIN" / "MAX" / "SIGN" / "EXIST" / "SIZEOF")
   grayspaces "[" grayspaces
-  args:(first:logical_or rest:(grayspaces "," grayspaces value:logical_or { return value; })* {
+  args:(first:expression rest:(grayspaces "," grayspaces value:expression { return value; })* {
     return [first, ...rest];
   })?
   grayspaces "]" {
@@ -736,7 +776,7 @@ program_doc_block_comment_body_keyword_line "program_doc_block_comment_body_keyw
 name:name? whitespace* ("-" whitespace*)? 
 rest:$((!(program_doc_block_comment_body_special_case/markdownLinebreak) .)*)
 markdownLinebreak?
-{ 
+{
   const type = keyword += "Doc";
   return new Match(type, rest.trim(), location(), text(), name)
 }

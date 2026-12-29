@@ -3,9 +3,19 @@ import { Match, Position } from "./parserClasses";
 import { MatchType } from "./matchTypes";
 import {
     ArithmeticCertainty,
+    ArithmeticIssue,
     ArithmeticReferenceState,
     evaluateArithmeticExpression
 } from "./arithmeticExpressions";
+import {
+    ArrayDefinition,
+    coordinatesForFlatIndex,
+    formatArraySymbolName,
+    getArrayAwareState,
+    parseArrayDimensions,
+    parseArrayInitializer,
+    resolveArrayTargets
+} from "./arrayTracking";
 
 /** CNC data types available for locally declared variables. */
 export enum VariableDataType {
@@ -44,11 +54,19 @@ export interface TrackedVariableState {
     hasUnknownPath: boolean;
     /** The latest source offset that contributed to this state. */
     sourceOffset?: number;
+    /** Structural problems discovered while resolving an indexed symbol. */
+    issues?: ArithmeticIssue[];
 }
 
 interface SymbolEvent {
     offset: number;
     symbolName: string;
+    /** Index ASTs for an element assignment such as A[P1 + 1]. */
+    indexExpressions?: unknown[];
+    /** Dimension sizes announced by a V-array or P-array declaration. */
+    arrayDimensions?: number[];
+    /** Marks a metadata-only event that introduces an array before its elements are initialized. */
+    declaresArray?: boolean;
     expression?: Match;
     literalValue?: TrackedVariableValue;
     inControlBlock: boolean;
@@ -96,53 +114,157 @@ export function getSymbolStateAt(
     includeEventsAtPosition = true
 ): TrackedVariableState {
     const targetOffset = parseResultsOffsetAt(parseResults, position);
+    // Only earlier events can affect the state at the requested source position.
     const events = getSymbolEvents(parseResults).filter(event =>
         includeEventsAtPosition
             ? event.offset <= targetOffset
             : event.offset < targetOffset
     );
     const states = new Map<string, TrackedVariableState>();
+    const arrayDefinitions = new Map<string, ArrayDefinition>();
+    const arraysWithUnknownAssignment = new Set<string>();
 
+    // Replay assignments in source order so later expressions can use earlier values.
     for (const event of events) {
-        const previous = states.get(event.symbolName) ?? {
-            certainty: ArithmeticCertainty.unknown,
-            values: [],
-            hasUnknownPath: true
-        };
-        const value = evaluateEventValue(event, states);
-        if (event.inControlBlock) {
-            const values = uniqueValues([
-                ...previous.values,
-                ...value.values
-            ]);
-            states.set(event.symbolName, {
-                certainty: values.length > 0 ? ArithmeticCertainty.possible : ArithmeticCertainty.unknown,
-                values,
-                hasUnknownPath: previous.hasUnknownPath || value.hasUnknownPath,
+        // A declaration introduces array sizes without assigning a scalar value to the base name.
+        if (event.declaresArray && event.arrayDimensions) {
+            arrayDefinitions.set(event.symbolName, {
+                dimensions: event.arrayDimensions,
                 sourceOffset: event.offset
             });
-        } else if (!value.hasUnknownPath && value.values.length > 0) {
-            states.set(event.symbolName, {
-                certainty: value.certainty,
-                values: value.values,
-                hasUnknownPath: false,
-                sourceOffset: event.offset
-            });
-        } else {
-            states.set(event.symbolName, {
-                certainty: ArithmeticCertainty.unknown,
-                values: value.values,
-                hasUnknownPath: true,
-                sourceOffset: event.offset
-            });
+            arraysWithUnknownAssignment.delete(event.symbolName);
+            continue;
         }
 
+        // Resolve indexed targets such as A[1] or A[P1 + 1].
+        // The index itself may be an ordinary arithmetic expression.
+        const evaluateTargetIndex = (expression: unknown) => {
+            const resolveIndexReference = (name: string, indices?: number[]) => {
+                const symbolName = formatArraySymbolName(name, indices);
+                const state = getResolvedState(
+                    symbolName,
+                    states,
+                    arrayDefinitions,
+                    arraysWithUnknownAssignment
+                );
+                return toArithmeticReferenceState(state);
+            };
+            return evaluateArithmeticExpression(expression, resolveIndexReference);
+        };
+        const targetNames = resolveArrayTargets(event, evaluateTargetIndex);
+        if (targetNames.length === 0) {
+            // A runtime-dependent index may target any element, so later values must not be reused.
+            if (event.indexExpressions?.length) {
+                arraysWithUnknownAssignment.add(event.symbolName);
+            } else {
+                // Events without an array target are scalar assignments with an unknown value.
+                states.set(event.symbolName, {
+                    certainty: ArithmeticCertainty.unknown,
+                    values: [],
+                    hasUnknownPath: true,
+                    sourceOffset: event.offset
+                });
+            }
+            continue;
+        }
+
+        // Evaluate the right-hand value using the states known before this event.
+        const value = evaluateEventValue(
+            event,
+            states,
+            arrayDefinitions,
+            arraysWithUnknownAssignment
+        );
+
+        // Apply the result to each possible target. Multiple targets mean index uncertainty.
+        for (const targetName of targetNames) {
+            const previous = states.get(targetName) ?? {
+                certainty: ArithmeticCertainty.unknown,
+                values: [],
+                hasUnknownPath: true
+            };
+            applyEventValue(states, targetName, previous, event, value, targetNames.length);
+        }
     }
 
-    return states.get(symbolName) ?? {
+    return getResolvedState(
+        symbolName,
+        states,
+        arrayDefinitions,
+        arraysWithUnknownAssignment
+    );
+}
+
+/** Applies one evaluated assignment to one scalar or canonical array element key. */
+function applyEventValue(
+    states: Map<string, TrackedVariableState>,
+    targetName: string,
+    previous: TrackedVariableState,
+    event: SymbolEvent,
+    value: {
+        values: TrackedVariableValue[];
+        certainty: ArithmeticCertainty;
+        hasUnknownPath: boolean;
+    },
+    targetCount: number
+): void {
+    // If several elements could be targeted, none of them receives a fully certain value.
+    const effectiveCertainty = targetCount > 1 || value.certainty === ArithmeticCertainty.possible
+        ? ArithmeticCertainty.possible
+        : value.certainty;
+
+    // Assignments in a control block may execute only conditionally.
+    if (event.inControlBlock) {
+        const values = uniqueValues([
+            ...previous.values,
+            ...value.values
+        ]);
+        states.set(targetName, {
+            certainty: values.length > 0 ? ArithmeticCertainty.possible : ArithmeticCertainty.unknown,
+            values,
+            hasUnknownPath: previous.hasUnknownPath || value.hasUnknownPath,
+            sourceOffset: event.offset
+        });
+    // A normal assignment with a known value replaces the target's previous state.
+    } else if (!value.hasUnknownPath && value.values.length > 0) {
+        states.set(targetName, {
+            certainty: effectiveCertainty,
+            values: value.values,
+            hasUnknownPath: false,
+            sourceOffset: event.offset
+        });
+    // Runtime-dependent or invalid values invalidate the target for later static reads.
+    } else {
+        states.set(targetName, {
+            certainty: ArithmeticCertainty.unknown,
+            values: value.values,
+            hasUnknownPath: true,
+            sourceOffset: event.offset
+        });
+    }
+}
+
+function getResolvedState(
+    symbolName: string,
+    states: Map<string, TrackedVariableState>,
+    arrayDefinitions: Map<string, ArrayDefinition>,
+    arraysWithUnknownAssignment: Set<string>
+): TrackedVariableState {
+    return getArrayAwareState(
+        symbolName,
+        states,
+        arrayDefinitions,
+        arraysWithUnknownAssignment,
+        unknownState
+    );
+}
+
+function unknownState(issues?: TrackedVariableState["issues"]): TrackedVariableState {
+    return {
         certainty: ArithmeticCertainty.unknown,
         values: [],
-        hasUnknownPath: true
+        hasUnknownPath: true,
+        issues
     };
 }
 
@@ -160,6 +282,7 @@ export function getSymbolStateAtMatch(
     parseResults: ParseResults,
     symbolMatch: Match
 ): TrackedVariableState {
+    const resolvedName = resolveSymbolMatchName(parseResults, symbolMatch);
     const assignment = findContainingMatch(
         parseResults.results.fileTree,
         symbolMatch,
@@ -168,7 +291,7 @@ export function getSymbolStateAtMatch(
     if (!assignment) {
         return getSymbolStateAt(
             parseResults,
-            symbolMatch.name ?? symbolMatch.text,
+            resolvedName,
             toZeroBasedPosition(symbolMatch.location.start)
         );
     }
@@ -180,9 +303,57 @@ export function getSymbolStateAtMatch(
         : assignment.location.start.offset;
     return getSymbolStateAtOffset(
         parseResults,
-        symbolMatch.name ?? symbolMatch.text,
+        resolvedName,
         targetOffset,
         isAssignmentTarget
+    );
+}
+
+/**
+ * Builds the full name of a symbol at the current cursor position.
+ *
+ * For example, `A[P1 + 1]` becomes `A[2]` when P1 is known to be 1. If an index depends on a
+ * runtime value, the function keeps only the base name `A` because no exact element can be selected.
+ */
+function resolveSymbolMatchName(parseResults: ParseResults, symbolMatch: Match): string {
+    // The parser stores each expression inside [...] as one index.
+    const indexExpressions = (
+        symbolMatch.content as { arrayIndices?: unknown[] } | null
+    )?.arrayIndices;
+
+    // A scalar symbol already has its final name.
+    if (!indexExpressions?.length) {
+        return symbolMatch.name ?? symbolMatch.text;
+    }
+
+    // Evaluate indices with values known immediately before the symbol.
+    const position = toZeroBasedPosition(symbolMatch.location.start);
+    const indexResults = indexExpressions.map(expression =>
+        evaluateArithmeticExpression(
+            expression,
+            (name, indices) => {
+                const state = getSymbolStateAt(
+                    parseResults,
+                    formatArraySymbolName(name, indices),
+                    position,
+                    false
+                );
+                return toArithmeticReferenceState(state);
+            }
+        )
+    );
+
+    // Several or unknown index values do not identify one concrete array element.
+    if (indexResults.some(result =>
+        result.certainty !== ArithmeticCertainty.certain || result.values.length !== 1
+    )) {
+        return symbolMatch.name ?? symbolMatch.text;
+    }
+
+    // Every index is known, so build a key such as A[1][2].
+    return formatArraySymbolName(
+        symbolMatch.name ?? symbolMatch.text,
+        indexResults.map(result => Number(result.values[0]))
     );
 }
 
@@ -381,16 +552,61 @@ function parseDeclarationEvent(match: Match): SymbolEvent[] {
     const typeMatch = findMatches(match.content, MatchType.variableType)[0];
     const valueMatch = findMatches(match.content, MatchType.variableAssignmentValue)[0];
     const stringLength = typeMatch?.text.match(/\[(\d+)\]/)?.[1];
-    return [{
+    const arrayDimensions = parseArrayDimensions(match);
+    const common = {
         offset: match.location.start.offset,
         symbolName: match.name,
+        inControlBlock: false
+    };
+
+    if (arrayDimensions) {
+        // First remember the array shape, for example [2, 3] for V.L.Matrix[2][3].
+        // Element values are stored separately in the following events.
+        const events: SymbolEvent[] = [{
+            ...common,
+            arrayDimensions,
+            declaresArray: true
+        }];
+
+        // Read the declaration values from the flat list after "=".
+        // Unsupported entries remain null but keep their original position.
+        const initializer = valueMatch
+            ? parseArrayInitializer(valueMatch.text, isTrackedLiteral)
+            : [];
+
+        // Calculate the maximum number of elements: [2, 3] contains 2 * 3 = 6 elements.
+        const elementCount = arrayDimensions.reduce(
+            (count, dimension) => count * Math.max(0, dimension),
+            1
+        );
+
+        // Convert each flat position to coordinates such as [0][1] and create one event for it.
+        for (let flatIndex = 0; flatIndex < Math.min(initializer.length, elementCount); flatIndex++) {
+            events.push({
+                ...common,
+                symbolName: formatArraySymbolName(
+                    match.name,
+                    coordinatesForFlatIndex(flatIndex, arrayDimensions)
+                ),
+                literalValue: initializer[flatIndex] === null
+                    ? undefined
+                    : {
+                        text: initializer[flatIndex]!,
+                        declaredType: parseVariableDataType(typeMatch?.text),
+                        declaredStringLength: stringLength ? Number(stringLength) : undefined
+                    }
+            });
+        }
+        return events;
+    }
+    return [{
+        ...common,
         expression: findMatches(valueMatch?.content, MatchType.arithmeticExpression)[0],
         literalValue: valueMatch && isTrackedLiteral(valueMatch.text.trim()) ? {
             text: valueMatch.text.trim(),
             declaredType: parseVariableDataType(typeMatch?.text),
             declaredStringLength: stringLength ? Number(stringLength) : undefined
-        } : undefined,
-        inControlBlock: false
+        } : undefined
     }];
 }
 
@@ -406,9 +622,12 @@ function parseAssignmentEvent(
     controlRanges: Array<{ start: { offset: number }; end: { offset: number } }>
 ): SymbolEvent {
     const valueMatch = findMatches(match.content, MatchType.variableAssignmentValue)[0];
+    const target = match.content[0] as Match;
+    const arrayIndices = (target.content as { arrayIndices?: unknown[] } | null)?.arrayIndices;
     return {
         offset: match.location.start.offset,
         symbolName: match.name ?? "",
+        indexExpressions: arrayIndices,
         expression: findMatches(valueMatch?.content, MatchType.arithmeticExpression)[0],
         literalValue: valueMatch && isTrackedLiteral(valueMatch.text.trim())
             ? { text: valueMatch.text.trim() }
@@ -422,7 +641,9 @@ function parseAssignmentEvent(
  */
 function evaluateEventValue(
     event: SymbolEvent,
-    states: Map<string, TrackedVariableState>
+    states: Map<string, TrackedVariableState>,
+    arrayDefinitions: Map<string, ArrayDefinition>,
+    arraysWithUnknownAssignment: Set<string>
 ): {
     values: TrackedVariableValue[];
     certainty: ArithmeticCertainty;
@@ -437,7 +658,12 @@ function evaluateEventValue(
     }
     const result = evaluateArithmeticExpression(
         event.expression.content,
-        symbolName => toArithmeticReferenceState(states.get(symbolName))
+        (symbolName, indices) => toArithmeticReferenceState(getResolvedState(
+            formatArraySymbolName(symbolName, indices),
+            states,
+            arrayDefinitions,
+            arraysWithUnknownAssignment
+        ))
     );
     return {
         values: result.certainty === ArithmeticCertainty.unknown
@@ -456,12 +682,23 @@ function evaluateEventValue(
 }
 
 function toArithmeticReferenceState(state: TrackedVariableState | undefined): ArithmeticReferenceState | null {
-    if (!state || state.values.length === 0 || state.hasUnknownPath) {
+    if (!state) {
+        return null;
+    }
+    if (state.issues?.length) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.certain,
+            issues: state.issues
+        };
+    }
+    if (state.values.length === 0 || state.hasUnknownPath) {
         return null;
     }
     return {
         values: state.values.map(value => isQuotedString(value.text) ? value.text : Number(value.text)),
-        certainty: state.certainty
+        certainty: state.certainty,
+        issues: state.issues
     };
 }
 

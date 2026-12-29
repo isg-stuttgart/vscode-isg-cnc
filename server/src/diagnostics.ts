@@ -12,10 +12,12 @@ import { rangeOfMatch } from "./helper";
 import * as fs from "fs";
 import { fileURLToPath } from "node:url";
 import { createFileWatcher, FileWatcher } from "./fileWatcher";
-import { getSymbolStateAt } from "./variableTracking";
+import { getSymbolStateAt, getSymbolStateAtMatch } from "./variableTracking";
 import { ArithmeticCertainty, evaluateArithmeticExpression } from "./arithmeticExpressions";
 import { getArithmeticExpressionErrorMessage } from "./arithmeticExpressionErrors";
 import { getDocumentationPageById } from "./config";
+import { parseArrayDimensions } from "./arrayTracking";
+import { ArithmeticExpressionErrorCode } from "./arithmeticExpressionErrors";
 
 const source = "isg-cnc";
 const arithmeticExpressionDocumentationId = "206014219";
@@ -289,12 +291,19 @@ function validateParameterValue(
         // Resolve each reference at the expression's source position, not at document end.
         const result = evaluateArithmeticExpression(
             expression.content,
-            symbolName => {
+            (symbolName, indices) => {
                 const state = getSymbolStateAt(
                     parseResults,
-                    symbolName,
+                    symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                     valuePosition(expression)
                 );
+                if (state.issues?.length) {
+                    return {
+                        values: [],
+                        certainty: ArithmeticCertainty.certain,
+                        issues: state.issues
+                    };
+                }
                 return state.values.length > 0 && !state.hasUnknownPath
                     ? {
                         values: state.values.map(value =>
@@ -357,6 +366,63 @@ function getArithmeticDiagnostics(
     document: TextDocument
 ): Diagnostic[] {
     const diagnostics: Diagnostic[] = [];
+
+    // Array declarations can be checked without evaluating any values.
+    // ISG V-arrays currently support at most four dimensions.
+    const arrayDeclarations = findMatchesWithinPrgTree(
+        parseResults.results.fileTree,
+        [MatchType.varDeclaration]
+    );
+    for (const declaration of arrayDeclarations) {
+        const dimensions = parseArrayDimensions(declaration);
+        if (dimensions && dimensions.length > 4) {
+            diagnostics.push({
+                severity: DiagnosticSeverity.Error,
+                range: rangeOfMatch(document, declaration),
+                source,
+                code: "array-dimension-limit",
+                message: getArithmeticExpressionErrorMessage(
+                    ArithmeticExpressionErrorCode.arrayDimensionLimit,
+                    getLocale(),
+                    {
+                        symbolName: declaration.name ?? declaration.text,
+                        actualDimensions: dimensions.length
+                    }
+                ),
+                ...codeDescriptionForId(arithmeticExpressionDocumentationId)
+            });
+        }
+    }
+
+    // Check indexed assignment targets separately because they are not value expressions.
+    // This catches targets such as A[3] = 1 when an array of size 3 only permits indices 0..2.
+    const indexedAssignments = findMatchesWithinPrgTree(
+        parseResults.results.fileTree,
+        [MatchType.variableAssignment, MatchType.programParameterAssignment]
+    );
+    for (const assignment of indexedAssignments) {
+        const target = assignment.content[0] as Match;
+        const indexExpressions = (
+            target?.content as { arrayIndices?: unknown[] } | null
+        )?.arrayIndices;
+        if (!indexExpressions?.length) {
+            continue;
+        }
+
+        // Tracking evaluates computed indices and reports dimension or range problems.
+        const state = getSymbolStateAtMatch(parseResults, target);
+        if (!state.issues?.length) {
+            continue;
+        }
+        diagnostics.push({
+            severity: DiagnosticSeverity.Error,
+            range: rangeOfMatch(document, target),
+            source,
+            code: "arithmetic-expression-domain",
+            message: formatArithmeticIssues(state.issues),
+            ...codeDescriptionForId(arithmeticExpressionDocumentationId)
+        });
+    }
     const expressions = findMatchesWithinPrgTree(
         parseResults.results.fileTree,
         [MatchType.arithmeticExpression]
@@ -373,12 +439,19 @@ function getArithmeticDiagnostics(
         // The reference resolver intentionally returns null for runtime-unknown symbol values.
         const result = evaluateArithmeticExpression(
             expression.content,
-            symbolName => {
+            (symbolName, indices) => {
                 const state = getSymbolStateAt(
                     parseResults,
-                    symbolName,
+                    symbolName + (indices?.map(index => `[${index}]`).join("") ?? ""),
                     valuePosition(expression)
                 );
+                if (state.issues?.length) {
+                    return {
+                        values: [],
+                        certainty: ArithmeticCertainty.certain,
+                        issues: state.issues
+                    };
+                }
                 return state.values.length > 0 && !state.hasUnknownPath
                     ? {
                         values: state.values.map(value =>
@@ -439,6 +512,12 @@ function formatArithmeticIssues(issues: Array<{
     functionName?: string;
     operator?: string;
     expectedArguments?: number;
+    symbolName?: string;
+    index?: number;
+    expectedDimensions?: number;
+    actualDimensions?: number;
+    dimension?: number;
+    upperBound?: number;
 }>): string {
     return issues.map(issue => getArithmeticExpressionErrorMessage(
         issue.code,

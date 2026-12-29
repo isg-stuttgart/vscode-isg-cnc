@@ -1,0 +1,47 @@
+; Array/index diagnostics showcase
+; Open this file in the extension host to inspect the reported diagnostics.
+
+#VAR
+  ; Multidimensional V-array, initialized row-major.
+  V.L.Matrix[2][3] : REAL = [1, 2, 3, 4, 5, 6]
+
+  ; P-arrays also have to be declared in #VAR.
+  P20[2] = [10, 20]
+#ENDVAR
+
+; Valid constant index and valid computed index: no array diagnostic.
+P1 = V.L.Matrix[1][0]
+P2 = V.L.Matrix[0][P1 - 3]
+P3 = P20[1]
+
+; Array elements participate in ordinary arithmetic evaluation.
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Matrix[1][1] * 5]
+
+; Element assignment changes only the selected element.
+V.L.Matrix[1][2] = 25
+L CYCLE [NAME=SysCalibBacklash1.ecy @P2=V.L.Matrix[1][2]]
+
+; Invalid read: first dimension only permits indices 0..1.
+P10 = V.L.Matrix[2][0]
+
+; Invalid read: the declaration has two dimensions, but only one index is supplied.
+P11 = V.L.Matrix[1]
+
+; Invalid read: array indices have to be non-negative integers.
+P12 = V.L.Matrix[1][1.5]
+P13 = V.L.Matrix[-1][0]
+
+; Invalid write: second dimension only permits indices 0..2.
+V.L.Matrix[0][3] = 9
+
+; More than four dimensions are rejected for documented V-arrays.
+#VAR
+  V.L.TooMany[1][1][1][1][1] = [1]
+#ENDVAR
+
+; A runtime-dependent index remains unknown and must not produce guessed value or bounds diagnostics.
+P14 = V.L.Matrix[V.P.Runtime][0]
+
+; Hover examples: place the cursor on a concrete element or its base symbol.
+XV.L.Matrix[1][0]
+XP20[1]

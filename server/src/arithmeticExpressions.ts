@@ -78,6 +78,8 @@ export interface ArithmeticReferenceState {
     values: ArithmeticPrimitive[];
     /** Whether the resolved reference is certain, control-flow dependent, or unknown. */
     certainty: ArithmeticCertainty;
+    /** Structural issues such as invalid array dimensions or bounds. */
+    issues?: ArithmeticIssue[];
 }
 
 /** A proven problem while evaluating an arithmetic expression. */
@@ -86,6 +88,12 @@ export interface ArithmeticIssue {
     functionName?: string;
     operator?: string;
     expectedArguments?: number;
+    symbolName?: string;
+    index?: number;
+    expectedDimensions?: number;
+    actualDimensions?: number;
+    dimension?: number;
+    upperBound?: number;
 }
 
 /** The conservative result of evaluating one arithmetic expression AST. */
@@ -96,8 +104,14 @@ export interface ArithmeticEvaluation {
     issues: ArithmeticIssue[];
 }
 
-/** Resolves one V-variable or P-parameter reference for expression evaluation. */
-type ResolveReference = (name: string) => ArithmeticReferenceState | null;
+/**
+ * Resolves one V-variable or P-parameter reference.
+ *
+ * Array indices are evaluated before this callback so the tracking layer receives concrete
+ * numeric coordinates. Keeping this boundary explicit avoids parsing formatted symbol strings
+ * inside the arithmetic evaluator.
+ */
+type ResolveReference = (name: string, indices?: number[]) => ArithmeticReferenceState | null;
 
 const UINT32_MAX = 0xFFFFFFFF;
 
@@ -136,21 +150,8 @@ function evaluateNode(node: ArithmeticNode, resolveReference: ResolveReference):
             return valueEvaluation([Number(node.value)]);
         case "constant":
             return valueEvaluation([Math.PI]);
-        case "reference": {
-            const reference = node.reference.name;
-            if (!reference) {
-                return unknownEvaluation();
-            }
-            const state = resolveReference(reference);
-            if (!state) {
-                return unknownEvaluation();
-            }
-            return {
-                values: state.values,
-                certainty: state.values.length === 0 ? ArithmeticCertainty.unknown : state.certainty,
-                issues: []
-            };
-        }
+        case "reference":
+            return evaluateReference(node, resolveReference);
         case "unary": {
             const argument = evaluateNode(node.argument, resolveReference);
             return combine(argument, values => values.flatMap(value => applyUnary(node.operator, value)));
@@ -162,6 +163,104 @@ function evaluateNode(node: ArithmeticNode, resolveReference: ResolveReference):
         default:
             return unknownEvaluation();
     }
+}
+
+/**
+ * Resolves a scalar or indexed symbol reference.
+ *
+ * Every index can itself be a complete arithmetic expression. Multiple possible index values are
+ * combined conservatively, while runtime-dependent or non-integer indices remain unknown.
+ */
+function evaluateReference(
+    node: ReferenceNode,
+    resolveReference: ResolveReference
+): ArithmeticEvaluation {
+    const reference = node.reference.name;
+    if (!reference) {
+        return unknownEvaluation();
+    }
+    const content = node.reference.content as {
+        baseName?: string;
+        arrayIndices?: ArithmeticNode[];
+    } | null;
+    const arrayIndices = content?.arrayIndices ?? [];
+
+    // Scalar references use the normal symbol state; array logic is only needed when index ASTs exist.
+    if (arrayIndices.length === 0) {
+        const state = resolveReference(reference);
+        return state
+            ? {
+                values: state.values,
+                certainty: state.values.length === 0 && !state.issues?.length
+                    ? ArithmeticCertainty.unknown
+                    : state.certainty,
+                issues: state.issues ?? []
+            }
+            : unknownEvaluation();
+    }
+
+    // Evaluate each index as a regular CNC expression, including references and nested arithmetic.
+    const evaluatedIndices = arrayIndices.map(index => evaluateNode(index, resolveReference));
+    const issues = evaluatedIndices.flatMap(index => index.issues);
+
+    // A runtime-unknown index can target any element, so the reference cannot be resolved safely.
+    if (evaluatedIndices.some(index =>
+        index.certainty === ArithmeticCertainty.unknown || index.values.length === 0
+    )) {
+        return {
+            values: [],
+            certainty: ArithmeticCertainty.unknown,
+            issues: uniqueIssues(issues)
+        };
+    }
+
+    // Combine all possible index values because a branch-dependent index can address several elements.
+    const indexGroups = cartesianProduct(evaluatedIndices.map(index => index.values));
+    const values: ArithmeticPrimitive[] = [];
+    const referenceIssues = [...issues];
+    for (const group of indexGroups) {
+        const numericIndices = group.map(requireNumber);
+
+        // CNC array indices must be non-negative integers; report the precise failing dimension.
+        const invalidIndex = numericIndices.findIndex(index =>
+            index === null || !Number.isInteger(index) || index < 0
+        );
+        if (invalidIndex >= 0) {
+            referenceIssues.push({
+                code: ArithmeticExpressionErrorCode.arrayIndexInteger,
+                symbolName: reference,
+                index: Number(numericIndices[invalidIndex]),
+                dimension: invalidIndex + 1
+            });
+            continue;
+        }
+
+        // Resolve each concrete coordinate through the tracking layer, which also checks declaration bounds.
+        const state = resolveReference(reference, numericIndices as number[]);
+        if (!state) {
+            continue;
+        }
+        values.push(...state.values);
+        referenceIssues.push(...state.issues ?? []);
+    }
+
+    // Multiple resolved elements, or possible index branches, make the final value equally possible.
+    return {
+        values: uniquePrimitives(values),
+        // No value and no issue: the referenced element is runtime-dependent.
+        certainty: values.length === 0 && referenceIssues.length === 0
+            ? ArithmeticCertainty.unknown
+            // No value but a structural issue: the invalid access is definite.
+            : values.length === 0
+                ? ArithmeticCertainty.certain
+                // Branch-dependent indices or multiple coordinates can select different elements.
+                : evaluatedIndices.some(index => index.certainty === ArithmeticCertainty.possible)
+                || indexGroups.length > 1
+                ? ArithmeticCertainty.possible
+                // One concrete, valid element produces a certain value.
+                : ArithmeticCertainty.certain,
+        issues: uniqueIssues(referenceIssues)
+    };
 }
 
 /**

@@ -14,13 +14,23 @@ export enum ArithmeticExpressionErrorCode {
     unsignedDomain = "unsigned-domain",
     bitwiseDomain = "bitwise-domain",
     logicalDomain = "logical-domain",
-    functionArguments = "function-arguments"
+    functionArguments = "function-arguments",
+    arrayDimensions = "array-dimensions",
+    arrayIndexInteger = "array-index-integer",
+    arrayIndex = "array-index",
+    arrayDimensionLimit = "array-dimension-limit"
 }
 
 interface ErrorMessageContext {
     functionName?: string;
     operator?: string;
     expectedArguments?: number;
+    symbolName?: string;
+    index?: number;
+    expectedDimensions?: number;
+    actualDimensions?: number;
+    dimension?: number;
+    upperBound?: number;
 }
 
 type LocalizedErrorMessage = (context: ErrorMessageContext) => string;
@@ -82,6 +92,30 @@ const messages: Record<ArithmeticExpressionErrorCode, Record<Locale, LocalizedEr
         [Locale.de]: context => `${context.functionName} erwartet ${context.expectedArguments} Argument(e).`,
         [Locale.en]: context =>
             `${context.functionName} expects ${context.expectedArguments} argument${context.expectedArguments === 1 ? "" : "s"}.`
+    },
+    [ArithmeticExpressionErrorCode.arrayDimensions]: {
+        [Locale.de]: context =>
+            `${context.symbolName} erwartet ${context.expectedDimensions} Indexdimension(en), erhalten: ${context.actualDimensions}.`,
+        [Locale.en]: context =>
+            `${context.symbolName} expects ${context.expectedDimensions} index dimension(s), but received ${context.actualDimensions}.`
+    },
+    [ArithmeticExpressionErrorCode.arrayIndexInteger]: {
+        [Locale.de]: context =>
+            `Index ${context.index} für Dimension ${context.dimension} von ${context.symbolName} muss eine nichtnegative ganze Zahl sein.`,
+        [Locale.en]: context =>
+            `Index ${context.index} for dimension ${context.dimension} of ${context.symbolName} must be a non-negative integer.`
+    },
+    [ArithmeticExpressionErrorCode.arrayIndex]: {
+        [Locale.de]: context =>
+            `Index ${context.index} für Dimension ${context.dimension} von ${context.symbolName} liegt außerhalb des Bereichs 0..${context.upperBound}.`,
+        [Locale.en]: context =>
+            `Index ${context.index} for dimension ${context.dimension} of ${context.symbolName} is outside 0..${context.upperBound}.`
+    },
+    [ArithmeticExpressionErrorCode.arrayDimensionLimit]: {
+        [Locale.de]: context =>
+            `${context.symbolName} hat ${context.actualDimensions} Dimensionen; unterstützt sind höchstens 4.`,
+        [Locale.en]: context =>
+            `${context.symbolName} has ${context.actualDimensions} dimensions; at most 4 are supported.`
     }
 };
 
