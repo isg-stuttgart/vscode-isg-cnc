@@ -18,7 +18,8 @@ export enum ArithmeticExpressionErrorCode {
     arrayDimensions = "array-dimensions",
     arrayIndexInteger = "array-index-integer",
     arrayIndex = "array-index",
-    arrayDimensionLimit = "array-dimension-limit"
+    arrayDimensionLimit = "array-dimension-limit",
+    arrayInitializerLength = "array-initializer-length"
 }
 
 interface ErrorMessageContext {
@@ -31,6 +32,8 @@ interface ErrorMessageContext {
     actualDimensions?: number;
     dimension?: number;
     upperBound?: number;
+    expectedElements?: number;
+    actualElements?: number;
 }
 
 type LocalizedErrorMessage = (context: ErrorMessageContext) => string;
@@ -116,6 +119,12 @@ const messages: Record<ArithmeticExpressionErrorCode, Record<Locale, LocalizedEr
             `${context.symbolName} hat ${context.actualDimensions} Dimensionen; unterstützt sind höchstens 4.`,
         [Locale.en]: context =>
             `${context.symbolName} has ${context.actualDimensions} dimensions; at most 4 are supported.`
+    },
+    [ArithmeticExpressionErrorCode.arrayInitializerLength]: {
+        [Locale.de]: context =>
+            `${context.symbolName} erwartet ${context.expectedElements} Initialisierungswert(e), erhalten: ${context.actualElements}.`,
+        [Locale.en]: context =>
+            `${context.symbolName} expects ${context.expectedElements} initializer value(s), but received ${context.actualElements}.`
     }
 };
 

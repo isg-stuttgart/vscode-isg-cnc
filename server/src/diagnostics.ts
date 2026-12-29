@@ -16,7 +16,7 @@ import { getSymbolStateAt, getSymbolStateAtMatch } from "./variableTracking";
 import { ArithmeticCertainty, evaluateArithmeticExpression } from "./arithmeticExpressions";
 import { getArithmeticExpressionErrorMessage } from "./arithmeticExpressionErrors";
 import { getDocumentationPageById } from "./config";
-import { parseArrayDimensions } from "./arrayTracking";
+import { parseArrayDimensions, parseArrayInitializer } from "./arrayTracking";
 import { ArithmeticExpressionErrorCode } from "./arithmeticExpressionErrors";
 
 const source = "isg-cnc";
@@ -391,6 +391,41 @@ function getArithmeticDiagnostics(
                 ),
                 ...codeDescriptionForId(arithmeticExpressionDocumentationId)
             });
+        }
+        // For declared arrays, compare the initializer length with the product of all dimensions.
+        if (dimensions) {
+            const initializerMatch = findMatchesWithinPrgTree(
+                declaration.content,
+                [MatchType.variableAssignmentValue]
+            )[0];
+            if (initializerMatch) {
+                // A [2, 3] array expects 2 * 3 = 6 initializer values.
+                const expectedElements = dimensions.reduce(
+                    (count, dimension) => count * Math.max(0, dimension),
+                    1
+                );
+                const actualElements = parseArrayInitializer(initializerMatch.text).length;
+
+                // Too few or too many values would leave a mismatch between declaration and data.
+                if (actualElements !== expectedElements) {
+                    diagnostics.push({
+                        severity: DiagnosticSeverity.Error,
+                        range: rangeOfMatch(document, initializerMatch),
+                        source,
+                        code: "array-initializer-length",
+                        message: getArithmeticExpressionErrorMessage(
+                            ArithmeticExpressionErrorCode.arrayInitializerLength,
+                            getLocale(),
+                            {
+                                symbolName: declaration.name ?? declaration.text,
+                                expectedElements,
+                                actualElements
+                            }
+                        ),
+                        ...codeDescriptionForId(arithmeticExpressionDocumentationId)
+                    });
+                }
+            }
         }
     }
 

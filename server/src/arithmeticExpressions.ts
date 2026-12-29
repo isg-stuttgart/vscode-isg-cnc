@@ -94,6 +94,8 @@ export interface ArithmeticIssue {
     actualDimensions?: number;
     dimension?: number;
     upperBound?: number;
+    expectedElements?: number;
+    actualElements?: number;
 }
 
 /** The conservative result of evaluating one arithmetic expression AST. */

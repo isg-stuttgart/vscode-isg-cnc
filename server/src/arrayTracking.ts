@@ -146,7 +146,11 @@ export function parseArrayInitializer(
     if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
         return [];
     }
-    return splitInitializerValues(trimmed.slice(1, -1))
+    const content = trimmed.slice(1, -1);
+    if (!content.trim()) {
+        return [];
+    }
+    return splitInitializerValues(content)
         .map(value => value.replace(/\\\s*/g, " ").trim());
 }
 

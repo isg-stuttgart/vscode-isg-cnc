@@ -343,6 +343,47 @@ suite("Cycle parameter diagnostics", () => {
         );
     });
 
+    test("supports multiline array initializers", () => {
+        const text = [
+            "#VAR",
+            "P1 = 2",
+            "V.L.Values[2][3] = [P1 + 1, 2, SQRT[9], \\",
+            "                    4, 2 + 3, 6]",
+            "#ENDVAR"
+        ].join("\n");
+        const parseResults = getParseResults(text);
+        const position = { line: 4, character: 7 };
+
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[0][0]", position).values[0].text,
+            "3"
+        );
+        assert.strictEqual(
+            getVariableStateAt(parseResults, "V.L.Values[1][1]", position).values[0].text,
+            "5"
+        );
+        assert.deepStrictEqual(
+            getDiagnostics(text).filter(item => item.code === "array-initializer-length"),
+            []
+        );
+    });
+
+    test("reports array initializer length mismatches", () => {
+        const text = [
+            "#VAR",
+            "V.L.TooShort[3] = [1, 2]",
+            "V.L.TooLong[2] = [1, 2, 3]",
+            "#ENDVAR"
+        ].join("\n");
+
+        const diagnostics = getDiagnostics(text)
+            .filter(item => item.code === "array-initializer-length");
+
+        assert.strictEqual(diagnostics.length, 2);
+        assert.ok(diagnostics.some(item => String(item.message).includes("expects 3")));
+        assert.ok(diagnostics.some(item => String(item.message).includes("expects 2")));
+    });
+
     test("evaluates array elements in cycle diagnostics", () => {
         const text = [
             "#VAR",

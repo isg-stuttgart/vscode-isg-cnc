@@ -7,6 +7,10 @@
 
   ; P-arrays also have to be declared in #VAR.
   P20[2] = [5 * 2, 20]
+
+  ; Multiline initializer values are parsed across \ continuations.
+  V.L.Multiline[2][2] = [1, 2, \
+                         3, 4]
 #ENDVAR
 
 ; Valid constant index and valid computed index: no array diagnostic.
@@ -33,6 +37,13 @@ P13 = V.L.Matrix[-1][0]
 
 ; Invalid write: second dimension only permits indices 0..2.
 V.L.Matrix[0][3] = 9
+
+; Initializer length mismatches
+#VAR
+  V.L.TooShort[3] = [1, 2]
+  V.L.TooLong[2] = [1, 2, 3]
+  V.L.MultidimensionalTooShort[2][3] = [1, 2, 3, 4, 5]
+#ENDVAR
 
 ; More than four dimensions are rejected for documented V-arrays.
 #VAR

@@ -28,9 +28,9 @@ Types of changes:
   variable hover information displays known or possible values. Sequential `P`-parameters and safe
   arithmetic expressions are evaluated with CNC operator precedence and documented functions;
   provable function-domain and arithmetic errors are reported inside and outside cycle calls.
-- Static tracking and diagnostics for V- and P-arrays with computed initializer values and indices,
-  element assignments, multidimensional values, and errors for invalid dimensions or out-of-bounds
-  accesses.
+- Static tracking and diagnostics for V- and P-arrays with computed and multiline initializer
+  values, computed indices, element assignments, multidimensional values, and errors for invalid
+  dimensions, initializer lengths, or out-of-bounds accesses.
 - Update of generic data from [extension-resources repository](https://github.com/isg-stuttgart/extension-ressources) for additional/updatable hover and completion information.
 
 ### Fixed
