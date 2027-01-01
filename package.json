@@ -539,7 +539,7 @@
         "@types/vscode": "^1.59.0",
         "@typescript-eslint/eslint-plugin": "^8.73.0",
         "@typescript-eslint/parser": "^8.73.0",
-        "@vscode/test-electron": "^3.1.0",
+        "@vscode/test-electron": "^4.0.0",
         "esbuild": "^0.28.2",
         "eslint": "^10.16.0",
         "glob": "^15.0.0",
